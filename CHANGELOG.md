@@ -11,6 +11,7 @@ All notable changes to this project will be documented in this file.
 - In memory, `$gt`, `$gte`, `$lt` and `$lte` no longer match NULL ([#1079](https://github.com/remult/remult/pull/1079) by @jycouet).
 - On a nullable column, `null` is a value in `$in`, `$nin` and `$ne` ([#1085](https://github.com/remult/remult/issues/1085), [#1089](https://github.com/remult/remult/pull/1089)). `{ n: { $in: [null] } }` returns the null rows on every database. `{ n: { $nin: [1] } }` and `{ n: { $ne: 1 } }` return them too. SQL used to drop those rows (`in (null)`, `<>`).
 - `aggregate` / `groupBy`: `avg`, `min` and `max` are `null` when there is no value (no rows, or all NULL), and typed `| null`. SQL returned `0`, in memory `NaN` / `undefined` ([#1098](https://github.com/remult/remult/issues/1098), [#1100](https://github.com/remult/remult/pull/1100) by @EnesSoydan).
+- An included `toOne` whose target row is missing loads as `null` instead of `undefined` (`field`/`fields` relations; an own-column `toOne` already returned `null`). `undefined` now always means "not included". Code that checks `=== undefined` for a missing target should use `== null` or `?.`, and `JSON.stringify` now writes `"customer": null`. The FK keeps its value, including when the row is copied into `update(id, { ...row })`. With `typedInclude` on, a relation declared `| null` loads as `X | null`.
 
 ### Added
 
