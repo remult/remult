@@ -29,6 +29,7 @@ All notable changes to this project will be documented in this file.
 - `Remult.batchRefChanges`: wrap Remult's own writes to several fields of one row so a reactive library notifies once (`runInAction` for MobX). `loadDataFrom` writes the plain fields in one batch, then loads lookups ([#1106](https://github.com/remult/remult/pull/1106) by @AndrewSouthpaw).
 - `allowDefaultRemult_FOR_TESTS_ONLY()` (`remult/async-hooks`): in tests, `remult` outside a request falls back to the default instance instead of throwing ([#1084](https://github.com/remult/remult/pull/1084) by @AndrewSouthpaw).
 - Opt-in typed `include` results ([#1053](https://github.com/remult/remult/pull/1053) re-landed). Turn on with `declare module 'remult' { interface RemultTypeConfig { typedInclude: true } }`; then a literal `include` types its relations as loaded in `find`, `findFirst`, `findOne`, `findId`, `*OrThrow`, `query` and `liveQuery` results, so `task.category.name` needs no `?.`. Off by default, so existing code is unchanged. Exports `Loaded<T, include>` and `RemultTypeConfig`. Planned to become the default in the next major.
+- Opt-in typed `select` results. Turn on with `typedSelect: true` in `RemultTypeConfig`, the same way as `typedInclude`. Then `find`, `findFirst` and `findOne` drop the members a literal `select` leaves out, so `task.completed` is an error after `select: { title: true }`. A `select` inside an `include` narrows that relation too. Off by default, because a selected row isn't assignable to the entity type. Exports `Selected<T, select, include>`.
 
 ### Changed
 
