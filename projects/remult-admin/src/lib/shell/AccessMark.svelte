@@ -50,6 +50,7 @@
     data-state={state}
     data-rule={rule}
     data-wide={glyph === 'R[]' ? '' : undefined}
+    data-pf={prefilter && !glyph ? '' : undefined}
   >
     {#if glyph === 'ƒ'}
       <span class="fn" aria-hidden="true">ƒ</span>
@@ -88,6 +89,10 @@
   .mark[data-state='yes'] {
     background: var(--success-soft);
     color: var(--success);
+  }
+  .mark[data-state='yes'][data-pf] {
+    background: var(--accent-soft);
+    color: var(--accent);
   }
   /* refused by a rule that lets others in: not your role, not your case */
   .mark[data-state='no']:not([data-rule='bool']) {
