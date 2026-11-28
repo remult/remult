@@ -667,16 +667,22 @@ describe('remult-admin', () => {
       )
     })
 
-    it('allowApiCrud function with read open', () => {
-      @Entity('p3b', { allowApiRead: true, allowApiUpdate: () => false })
+    it('a function that never reads the row is decided', () => {
+      @Entity('p3b', {
+        allowApiRead: true,
+        allowApiUpdate: () => false,
+        allowApiDelete: Allow.authenticated,
+      })
       class E {
         @Fields.id()
         id!: string
       }
-      expect(perms(E)).toEqual({
+      const signedIn = new Remult()
+      signedIn.user = { id: 'u', name: 'u' }
+      expect(perms(E, signedIn)).toEqual({
         insert: false,
-        update: 'row',
-        delete: false,
+        update: false,
+        delete: true,
       })
     })
 
@@ -689,18 +695,18 @@ describe('remult-admin', () => {
       expect(perms(E).insert).toBe(true)
     })
 
-    it('array rule containing a function is row level', () => {
+    it('array rule: row level only when a function reads the row', () => {
       @Entity('p3d', {
         allowApiRead: true,
         allowApiUpdate: ['nobody', () => false] as any,
-        allowApiDelete: ['nobody', () => false] as any,
+        allowApiDelete: ['nobody', (t: any) => t.owner === 'x'] as any,
       })
       class E {
         @Fields.id()
         id!: string
       }
       const p = perms(E)
-      expect(p.update).toBe('row')
+      expect(p.update).toBe(false)
       expect(p.delete).toBe('row')
     })
 

@@ -5,10 +5,7 @@ import {
 import { Filter } from '../src/filter/filter-interfaces.js'
 import type { ClassType } from '../classType.js'
 import type { AllowedForInstance, Remult } from '../src/context.js'
-import {
-  getValueList,
-  rowIndependentRules,
-} from '../src/remult3/RepositoryImplementation.js'
+import { getValueList } from '../src/remult3/RepositoryImplementation.js'
 import type { EntityFilter, EntityMetadata } from '../src/remult3/remult3.js'
 import type { FieldMetadata } from '../src/column-interfaces.js'
 import { InputTypes } from '../inputTypes.js'
@@ -208,17 +205,14 @@ export function buildEntityInfo(options: AdminEntitiesOptions) {
           insert: resolveAdminPermission(
             options.remult,
             metadata.options.allowApiInsert,
-            'insert',
           ),
           update: resolveAdminPermission(
             options.remult,
             metadata.options.allowApiUpdate,
-            'update',
           ),
           delete: resolveAdminPermission(
             options.remult,
             metadata.options.allowApiDelete,
-            'delete',
           ),
         },
         rules: {
@@ -282,10 +276,20 @@ export async function resolveAdminPrefilters(
 
 export type RelationsToOneValues = Record<string, Map<any, any>>
 
-const hasFn = (rule: AllowedForInstance<any>): boolean =>
-  Array.isArray(rule)
-    ? rule.some(hasFn)
-    : typeof rule === 'function' && !rowIndependentRules.has(rule)
+const needsRow = () => {
+  throw new Error('needs the row')
+}
+// any look at this row throws: a rule that never reads it is decided now
+const rowProbe = new Proxy(
+  {},
+  {
+    get: needsRow,
+    has: needsRow,
+    ownKeys: needsRow,
+    getOwnPropertyDescriptor: needsRow,
+    getPrototypeOf: needsRow,
+  },
+)
 
 function readOnlyOf(field: FieldMetadata) {
   try {
@@ -311,16 +315,12 @@ export function adminRule(
 export function resolveAdminPermission(
   remult: Remult,
   rule: AllowedForInstance<any> | undefined,
-  kind: 'insert' | 'update' | 'delete',
 ): AdminPermission {
   if (rule === undefined) return false
-  if (!hasFn(rule)) return remult.isAllowedForInstance(undefined, rule) === true
-  // Only insert can be probed without a row; a rule that needs one throws
-  if (kind !== 'insert') return 'row'
   try {
-    return remult.isAllowedForInstance(undefined, rule) === true
+    return remult.isAllowedForInstance(rowProbe, rule) === true
   } catch {
-    // Rule dereferences the row, so it can only be decided per row
+    // the rule reads the row (or fails without it): the server decides per row
     return 'row'
   }
 }
