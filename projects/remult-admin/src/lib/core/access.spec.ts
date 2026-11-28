@@ -16,7 +16,12 @@ const table = {
   color: '120',
   apiPrefilter: true,
   permissions: { insert: true, update: 'row', delete: false } as const,
-  rules: { insert: 'roles', update: 'function', delete: 'bool' } as const,
+  rules: {
+    read: 'role',
+    insert: 'roles',
+    update: 'function',
+    delete: 'bool',
+  } as const,
 }
 
 describe('accessState / accessLabel', () => {
@@ -50,7 +55,12 @@ describe('accessRow', () => {
       create: 'yes',
       update: 'row',
       delete: 'no',
-      rules: { create: 'roles', update: 'function', delete: 'bool' },
+      rules: {
+        create: 'roles',
+        read: 'role',
+        update: 'function',
+        delete: 'bool',
+      },
       prefilter: true,
     })
   })

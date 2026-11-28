@@ -42,6 +42,7 @@ export interface EntityUIInfo {
     delete: AdminPermission
   }
   rules: {
+    read: AdminRule
     insert: AdminRule
     update: AdminRule
     delete: AdminRule
@@ -221,6 +222,7 @@ export function buildEntityInfo(options: AdminEntitiesOptions) {
           ),
         },
         rules: {
+          read: adminRule(metadata.options.allowApiRead),
           insert: adminRule(metadata.options.allowApiInsert),
           update: adminRule(metadata.options.allowApiUpdate),
           delete: adminRule(metadata.options.allowApiDelete),

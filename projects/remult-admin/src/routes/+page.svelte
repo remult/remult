@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { accessState, PREFILTER_HINT, READ_HINT } from '#lib/core/access.js'
+  import { accessState, READ_HINT } from '#lib/core/access.js'
   import { god, type TableInfo } from '#lib/core/god.svelte.js'
   import { session, settings } from '#lib/core/settings.svelte.js'
   import AccessLegend from '#lib/shell/AccessLegend.svelte'
@@ -103,8 +103,8 @@
             <td class="acc"
               ><AccessMark
                 state={forbidden ? 'no' : 'yes'}
-                icon={t.apiPrefilter ? 'filter' : 'check'}
-                hint={t.apiPrefilter && !forbidden ? PREFILTER_HINT : undefined}
+                rule={t.rules.read}
+                prefilter={t.apiPrefilter && !forbidden}
               /></td
             >
             <td class="acc"

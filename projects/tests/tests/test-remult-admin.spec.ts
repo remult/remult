@@ -268,6 +268,7 @@ describe('remult-admin', () => {
           "rules": {
             "delete": "bool",
             "insert": "bool",
+            "read": "bool",
             "update": "bool",
           },
           "superKey": "users",
@@ -447,6 +448,7 @@ describe('remult-admin', () => {
           "rules": {
             "delete": "bool",
             "insert": "bool",
+            "read": "bool",
             "update": "bool",
           },
           "superKey": "users_ext_1",
@@ -519,6 +521,7 @@ describe('remult-admin', () => {
           "rules": {
             "delete": "bool",
             "insert": "bool",
+            "read": "bool",
             "update": "bool",
           },
           "superKey": "accounts",
@@ -789,7 +792,7 @@ describe('remult-admin', () => {
 
   it('rules say which kind of rule decides, never its content', () => {
     @Entity('r1', {
-      allowApiRead: true,
+      allowApiRead: 'admin',
       allowApiInsert: 'admin',
       allowApiUpdate: ['admin', 'ops'],
       allowApiDelete: (t: any) => t.owner === 'me',
@@ -803,13 +806,21 @@ describe('remult-admin', () => {
       @Fields.id()
       id!: string
     }
-    const [e, b] = buildEntityInfo({ entities: [E, B], remult: new Remult() })
+    const remult = new Remult()
+    remult.user = { id: '1', roles: ['admin'] }
+    const [e, b] = buildEntityInfo({ entities: [E, B], remult })
     expect(e.rules).toEqual({
+      read: 'role',
       insert: 'role',
       update: 'roles',
       delete: 'function',
     })
-    expect(b.rules).toEqual({ insert: 'bool', update: 'bool', delete: 'bool' })
+    expect(b.rules).toEqual({
+      read: 'bool',
+      insert: 'bool',
+      update: 'bool',
+      delete: 'bool',
+    })
   })
 
   describe('entities hook', () => {

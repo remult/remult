@@ -48,7 +48,7 @@ function fakeTable(o: {
     editModeLocked: false,
     apiPrefilter: false,
     permissions: { insert: true, update: true, delete: true, ...o.permissions },
-    rules: { insert: 'bool', update: 'bool', delete: 'bool' },
+    rules: { read: 'bool', insert: 'bool', update: 'bool', delete: 'bool' },
     repo: {
       metadata: {
         fields: { toArray: () => fields },

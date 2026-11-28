@@ -52,7 +52,7 @@ export type AccessRow = {
   create: AccessState
   update: AccessState
   delete: AccessState
-  rules: Record<'create' | 'update' | 'delete', AdminRule>
+  rules: Record<'create' | 'read' | 'update' | 'delete', AdminRule>
   prefilter: boolean
 }
 
@@ -81,6 +81,7 @@ export function accessRow(
     delete: accessState(t.permissions.delete),
     rules: {
       create: t.rules.insert,
+      read: t.rules.read,
       update: t.rules.update,
       delete: t.rules.delete,
     },

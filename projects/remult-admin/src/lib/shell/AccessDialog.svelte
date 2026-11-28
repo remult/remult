@@ -9,7 +9,6 @@
   } from '@ui-sdk/svelte/dialog'
   import {
     accessRow,
-    PREFILTER_HINT,
     READ_HINT,
     userExtras,
     userRoles,
@@ -147,16 +146,11 @@
                   </th>
                   {#each columns as [key] (key)}
                     <td
-                      >{#if key === 'read'}<AccessMark
-                          state={r.read}
-                          icon={r.prefilter ? 'filter' : 'check'}
-                          hint={r.prefilter && r.read === 'yes'
-                            ? PREFILTER_HINT
-                            : undefined}
-                        />{:else}<AccessMark
-                          state={r[key]}
-                          rule={r.rules[key]}
-                        />{/if}</td
+                      ><AccessMark
+                        state={r[key]}
+                        rule={r.rules[key]}
+                        prefilter={key === 'read' && r.prefilter && r.read === 'yes'}
+                      /></td
                     >
                   {/each}
                 </tr>
