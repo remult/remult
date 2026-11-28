@@ -99,8 +99,10 @@
     background: var(--danger-soft);
     color: var(--danger);
   }
+  /* dashed, no fill: not a verdict yet, it depends on the row */
   .mark[data-state='row'] {
-    background: color-mix(in oklch, var(--warning) 14%, transparent);
+    box-sizing: border-box;
+    border: 1.5px dashed var(--warning);
     color: var(--warning);
   }
   .r {

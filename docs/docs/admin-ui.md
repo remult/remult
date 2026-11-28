@@ -61,7 +61,7 @@ This only filters the UI, it is not security. Hidden entities stay reachable thr
 
 The admin UI follows your `allowApiInsert`, `allowApiUpdate` and `allowApiDelete` rules: actions the current user can't perform are hidden. A rule that is a function stays open in the UI, the server decides per row.
 
-The home page and **Your access** (bottom of the side nav) show, per entity, what the signed in user can do, as CRUD: create, read, update and delete. Each mark shows the kind of rule (a boolean, a role `R`, a list of roles `R[]` or a function `ƒ`), never the role names, and its color the verdict for this user: green allowed, red refused, grey nobody, amber for a function that needs the row (the server decides per row). **Read (prefilter)** adds a funnel when `apiPrefilter` narrows the rows for this user (a prefilter returning `{}`, for an admin say, is off). Your access also shows the user (name, id, roles).
+The home page and **Your access** (bottom of the side nav) show, per entity, what the signed in user can do, as CRUD: create, read, update and delete. Each mark shows the kind of rule (a boolean, a role `R`, a list of roles `R[]` or a function `ƒ`), never the role names, and its color the verdict for this user: green allowed, red refused, grey nobody, dashed amber for a function that depends on the row (the server decides per row). **Read (prefilter)** adds a funnel when `apiPrefilter` narrows the rows for this user (a prefilter returning `{}`, for an admin say, is off). Your access also shows the user (name, id, roles).
 
 ## Accessing and Using the Admin UI
 
