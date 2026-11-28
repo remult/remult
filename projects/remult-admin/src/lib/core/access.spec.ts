@@ -39,7 +39,7 @@ describe('accessState / accessLabel', () => {
     expect(accessHint('no', 'roles')).toBe('Not allowed, by a list of roles')
     expect(accessHint('no', 'bool')).toBe('Not allowed')
     expect(accessHint('row', 'function')).toBe(
-      'A function decides, the server checks it on save',
+      'A function decides per row, the server checks it',
     )
   })
 })

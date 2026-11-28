@@ -55,11 +55,13 @@
       <span class="fn" aria-hidden="true">ƒ</span>
     {:else if glyph}
       <span class="r" aria-hidden="true">{glyph}</span>
+    {:else if prefilter}
+      <Icon name="filter" size={13} stroke={2.2} />
     {:else}
       <Icon name={state === 'yes' ? 'check' : 'minus'} size={13} stroke={2.4} />
     {/if}
   </span>
-  {#if prefilter}
+  {#if prefilter && glyph}
     <span class="pf"><Icon name="filter" size={12} stroke={2.2} /></span>
   {/if}
 </span>

@@ -167,7 +167,7 @@ export class TableData {
   }
 
   can(kind: 'update' | 'delete') {
-    // a function rule is decided by the server on save
+    // a function rule is decided by the server, per row
     return this.#table.permissions[kind] !== false
   }
 

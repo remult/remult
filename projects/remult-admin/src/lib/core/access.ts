@@ -25,7 +25,7 @@ const labels: Record<AccessState, string> = {
 const hints: Record<AccessState, string> = {
   yes: 'Allowed',
   no: 'Not allowed',
-  row: 'A function decides, the server checks it on save',
+  row: 'A function decides per row, the server checks it',
 }
 
 const ruleHints: Partial<Record<AdminRule, string>> = {

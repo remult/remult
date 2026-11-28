@@ -9,7 +9,7 @@
   <li><AccessMark state="yes" rule="roles" /> By a list of roles</li>
   <li><AccessMark state="no" rule="role" /> Not your role</li>
   <li><AccessMark state="yes" rule="function" /> By a function</li>
-  <li><AccessMark state="row" /> A function decides on save</li>
+  <li><AccessMark state="row" /> A function decides per row</li>
   <li>
     <AccessMark state="yes" prefilter /> Prefilter: the
     server narrows the rows you get
