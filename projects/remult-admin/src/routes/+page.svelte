@@ -9,9 +9,7 @@
   import { entityHref, modKey, shell } from '#lib/shell/shell.svelte.js'
 
   const label = (t: TableInfo) => (settings.displayCaption ? t.caption : t.key)
-  const userLabel = $derived(
-    god.user ? (god.user.name ?? god.user.id) : 'Anonymous',
-  )
+  const userLabel = $derived(god.userName ?? 'Anonymous')
 </script>
 
 <div class="page">

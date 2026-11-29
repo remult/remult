@@ -105,7 +105,8 @@ class God {
   unauthorized = $state(false)
   /** What `/me` returned for the current token; undefined when anonymous. */
   user: UserInfo | undefined = $state.raw()
-  userName = $derived(this.user?.name)
+  // `||`: a blank name shows the id
+  userName = $derived(this.user ? this.user.name || this.user.id : undefined)
   #http: HttpClient | undefined
   #onReload = new Set<() => void>()
 
