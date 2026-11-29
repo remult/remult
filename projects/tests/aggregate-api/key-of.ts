@@ -80,6 +80,8 @@ repo
     .then((r) => {
       r.salary.sum
       r.salary.avg
+      //@ts-expect-error - avg is null when there is no value
+      r.salary.avg.toFixed()
       r.numberOfKids.sum
       //@ts-expect-error - was not selected
       r.numberOfKids.average
