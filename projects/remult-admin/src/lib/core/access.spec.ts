@@ -5,7 +5,7 @@ import {
   accessRow,
   accessState,
   initials,
-  userExtras,
+  userInfoJson,
   userRoles,
 } from './access.js'
 
@@ -89,50 +89,35 @@ describe('initials', () => {
   })
 })
 
-describe('userExtras', () => {
+describe('userInfoJson', () => {
   it('skips id, name and roles', () => {
-    expect(userExtras({ id: '1', name: 'A', roles: ['x'] })).toEqual({
-      entries: [],
-      more: 0,
-    })
+    expect(userInfoJson({ id: '1', name: 'A', roles: ['x'] })).toBeUndefined()
+    expect(userInfoJson(null)).toBeUndefined()
   })
 
-  it('stringifies non strings and truncates long values', () => {
-    const { entries } = userExtras({
-      id: '1',
-      tenant: 'acme',
-      age: 3,
-      flags: { a: true },
-      long: 'x'.repeat(200),
-    })
-    expect(entries.slice(0, 3)).toEqual([
-      ['tenant', 'acme'],
-      ['age', '3'],
-      ['flags', '{"a":true}'],
-    ])
-    expect(entries[3][1]).toHaveLength(80)
-    expect(entries[3][1].endsWith('…')).toBe(true)
+  it('pretty prints the rest', () => {
+    expect(userInfoJson({ id: '1', tenant: 'acme', flags: { a: true } })).toBe(
+      JSON.stringify({ tenant: 'acme', flags: { a: true } }, null, 2),
+    )
   })
 
-  it('survives cycles and caps the count', () => {
+  it('survives cycles and BigInt', () => {
     const cyclic: Record<string, unknown> = {}
     cyclic.self = cyclic
-    const user: Record<string, unknown> = { id: '1', cyclic }
-    for (let i = 0; i < 20; i++) user['k' + i] = i
-    const { entries, more } = userExtras(user)
-    expect(entries[0]).toEqual(['cyclic', '[object Object]'])
-    expect(entries).toHaveLength(12)
-    expect(more).toBe(9)
-  })
-
-  it('handles no user', () => {
-    expect(userExtras(null)).toEqual({ entries: [], more: 0 })
+    expect(JSON.parse(userInfoJson({ cyclic, big: 10n })!)).toEqual({
+      cyclic: { self: '[Circular]' },
+      big: '10',
+    })
   })
 })
 
 describe('userRoles', () => {
   it('returns roles or none', () => {
-    expect(userRoles({ roles: ['admin'] })).toEqual(['admin'])
+    expect(userRoles({ roles: ['ops', 'Admin', 'billing'] })).toEqual([
+      'Admin',
+      'billing',
+      'ops',
+    ])
     expect(userRoles({})).toEqual([])
     expect(userRoles(undefined)).toEqual([])
     expect(userRoles({ roles: 'admin' })).toEqual([])

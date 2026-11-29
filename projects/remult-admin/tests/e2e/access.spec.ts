@@ -50,21 +50,10 @@ test('ops: no roles, deals prefiltered, update and delete by a function', async 
   await expect(p.getByTestId('access-name')).toHaveText('Ops')
   await expect(p.getByText('No roles')).toBeVisible()
 
-  const deals = p.getByRole('row').filter({
-    has: page.getByRole('link', { name: 'Deals', exact: true }),
-  })
-  const cells = deals.getByRole('cell')
-  await expect(cells.nth(0).getByRole('img')).toHaveAccessibleName('Yes')
-  await expect(cells.nth(1).getByRole('img')).toHaveAccessibleName(
-    'Yes, prefiltered',
-  )
-  await expect(cells.nth(2).getByRole('img')).toHaveAccessibleName('Function')
-  await expect(cells.nth(3).getByRole('img')).toHaveAccessibleName('Function')
   if (SHOT) await p.screenshot({ path: SHOT })
 
-  await deals.getByRole('link', { name: 'Deals', exact: true }).click()
+  await p.getByRole('link', { name: 'Home' }).click()
   await expect(panel(page)).toBeHidden()
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Deals')
 })
 
 test('anonymous when the token is unknown', async ({ page }) => {

@@ -96,38 +96,34 @@ export function initials(name: string | undefined): string {
   return picked.map((w) => [...w][0].toUpperCase()).join('')
 }
 
-const MAX_EXTRAS = 12
-const MAX_VALUE = 80
 const KNOWN_KEYS = new Set(['id', 'name', 'roles'])
 
-function preview(v: unknown): string {
-  let text: string
-  if (typeof v === 'string') text = v
-  else {
-    try {
-      text = JSON.stringify(v) ?? String(v)
-    } catch {
-      // cycles or BigInt: still show something
-      text = String(v)
-    }
-  }
-  return text.length > MAX_VALUE ? text.slice(0, MAX_VALUE - 1) + '…' : text
-}
-
-/** User keys beyond id/name/roles, as short display strings. */
-export function userExtras(user: object | null | undefined): {
-  entries: [string, string][]
-  more: number
-} {
-  if (!user) return { entries: [], more: 0 }
-  const all = Object.entries(user).filter(([k]) => !KNOWN_KEYS.has(k))
-  return {
-    entries: all.slice(0, MAX_EXTRAS).map(([k, v]) => [k, preview(v)]),
-    more: Math.max(0, all.length - MAX_EXTRAS),
-  }
+/** User keys beyond id/name/roles, as pretty JSON, or undefined when none. */
+export function userInfoJson(user: object | null | undefined) {
+  if (!user) return undefined
+  const rest = Object.fromEntries(
+    Object.entries(user).filter(([k]) => !KNOWN_KEYS.has(k)),
+  )
+  if (!Object.keys(rest).length) return undefined
+  const seen = new WeakSet<object>()
+  // cycles and BigInt would make JSON.stringify throw
+  return JSON.stringify(
+    rest,
+    (_, v) => {
+      if (typeof v === 'bigint') return String(v)
+      if (v && typeof v === 'object') {
+        if (seen.has(v)) return '[Circular]'
+        seen.add(v)
+      }
+      return v
+    },
+    2,
+  )
 }
 
 export function userRoles(user: { roles?: unknown } | null | undefined) {
   const roles = user?.roles
-  return Array.isArray(roles) ? roles.map(String) : []
+  return Array.isArray(roles)
+    ? roles.map(String).sort((a, b) => a.localeCompare(b))
+    : []
 }

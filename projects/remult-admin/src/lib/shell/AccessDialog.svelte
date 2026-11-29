@@ -7,36 +7,16 @@
     DialogDescription,
     DialogTitle,
   } from '@ui-sdk/svelte/dialog'
-  import {
-    accessRow,
-    READ_HINT,
-    userExtras,
-    userRoles,
-  } from '../core/access.js'
+  import { userInfoJson, userRoles } from '../core/access.js'
   import { god } from '../core/god.svelte.js'
-  import { session, settings } from '../core/settings.svelte.js'
-  import AccessLegend from './AccessLegend.svelte'
-  import AccessMark from './AccessMark.svelte'
+  import { highlightJson } from '../fields/json-text.js'
   import Avatar from './Avatar.svelte'
   import Icon from './Icon.svelte'
-  import MiddleText from './MiddleText.svelte'
-  import { entityHref, shell } from './shell.svelte.js'
+  import { shell } from './shell.svelte.js'
 
   const user = $derived(god.user)
   const roles = $derived(userRoles(user))
-  const extras = $derived(userExtras(user))
-  const rows = $derived(
-    god.visibleTables.map((t) => accessRow(t, session.forbiddenEntities)),
-  )
-  const label = (r: { caption: string; key: string }) =>
-    settings.displayCaption ? r.caption : r.key
-
-  const columns = [
-    ['create', 'Create'],
-    ['read', 'Read'],
-    ['update', 'Update'],
-    ['delete', 'Delete'],
-  ] as const
+  const info = $derived(userInfoJson(user))
 
   function changeToken() {
     shell.accessOpen = false
@@ -51,7 +31,7 @@
       <div>
         <DialogTitle class="title">Your access</DialogTitle>
         <DialogDescription class="desc"
-          >What the server lets this token see and do.</DialogDescription
+          >Who the server sees for this token.</DialogDescription
         >
       </div>
       <DialogClose
@@ -97,80 +77,22 @@
           {/if}
         </section>
 
-        {#if extras.entries.length}
-          <section class="section" aria-labelledby="access-extras">
-            <h3 id="access-extras">Other user info</h3>
-            <dl class="kv">
-              {#each extras.entries as [k, v] (k)}
-                <dt>{k}</dt>
-                <dd title={v}>{v}</dd>
-              {/each}
-            </dl>
-            {#if extras.more}
-              <p class="none">and {extras.more} more</p>
-            {/if}
+        {#if info}
+          <section class="section" aria-labelledby="access-info">
+            <h3 id="access-info">Other user info</h3>
+            <pre class="json">{@html highlightJson(info)}</pre>
           </section>
         {/if}
       {/if}
 
-      <section class="section" aria-labelledby="access-entities">
-        <h3 id="access-entities">Entities</h3>
-        {#if rows.length}
-          <table class="matrix" aria-labelledby="access-entities">
-            <thead>
-              <tr>
-                <th scope="col">Entity</th>
-                {#each columns as [key, text] (key)}
-                  <th scope="col" title={key === 'read' ? READ_HINT : undefined}
-                    >{text}{#if key === 'read'}
-                      <span class="sub">(prefilter)</span>{/if}</th
-                  >
-                {/each}
-              </tr>
-            </thead>
-            <tbody>
-              {#each rows as r (r.superKey)}
-                <tr style:--hue={r.color}>
-                  <th scope="row">
-                    <span class="entity">
-                      <a
-                        href={entityHref(r.superKey)}
-                        onclick={() => (shell.accessOpen = false)}
-                      >
-                        <span class="hue-dot"></span>
-                        <span class="caption"
-                          ><MiddleText text={label(r)} /></span
-                        >
-                      </a>
-                    </span>
-                  </th>
-                  {#each columns as [key] (key)}
-                    <td
-                      ><AccessMark
-                        state={r[key]}
-                        rule={r.rules[key]}
-                        prefilter={key === 'read' && r.prefilter && r.read === 'yes'}
-                      /></td
-                    >
-                  {/each}
-                </tr>
-              {/each}
-            </tbody>
-          </table>
-          <AccessLegend />
-        {:else}
-          <p class="none">No entity is shown to you.</p>
-        {/if}
-      </section>
+      <p class="per-entity">
+        Access per entity is on <a href="#/" onclick={() => (shell.accessOpen = false)}>Home</a>.
+      </p>
     </div>
   </DialogContent>
 </Dialog>
 
 <style>
-  .sub {
-    font-weight: 400;
-    opacity: 0.75;
-  }
   :global(.access) {
     position: fixed;
     top: 50%;
@@ -284,94 +206,48 @@
     font-size: var(--text-sm);
     line-height: 20px;
   }
-  .kv {
-    display: grid;
-    grid-template-columns: max-content minmax(0, 1fr);
-    gap: 4px 16px;
+  .json {
+    max-height: 280px;
     margin: 0;
+    padding: 8px 12px;
+    overflow: auto;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--bg);
+    font-family: var(--mono);
+    font-size: var(--text-sm);
+    line-height: 1.55;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  .json :global(.k) {
+    color: var(--accent);
+  }
+  .json :global(.s) {
+    color: var(--success);
+  }
+  .json :global(.n) {
+    color: var(--warning);
+  }
+  .json :global(.b) {
+    color: var(--danger);
+  }
+  .json :global(.p) {
+    color: var(--text-muted);
+  }
+  .per-entity {
+    margin: 0;
+    padding: 12px 0 16px;
+    border-top: 1px solid var(--border);
+    color: var(--text-muted);
     font-size: var(--text-sm);
   }
-  .kv dt {
-    color: var(--text-muted);
-  }
-  .kv dd {
-    margin: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    font-family: var(--mono);
-  }
-  .matrix {
-    width: 100%;
-    border-collapse: separate;
-    border-spacing: 0;
-    border: 1px solid var(--border);
-    border-radius: var(--radius-lg);
-    overflow: hidden;
-  }
-  .matrix thead th {
-    height: 28px;
-    padding: 0 10px;
-    background: var(--bg-inset);
-    border-bottom: 1px solid var(--border);
-    font-size: var(--text-xs);
-    font-weight: 600;
-    color: var(--text-muted);
-    text-align: start;
-    white-space: nowrap;
-  }
-  .matrix tbody th,
-  .matrix td {
-    height: 32px;
-    padding: 0 10px;
-    border-bottom: 1px solid var(--border);
-    text-align: start;
-    font-weight: 400;
-  }
-  .matrix tbody tr:last-child > * {
-    border-bottom: 0;
-  }
-  .matrix tbody tr:hover {
-    background: var(--bg-hover);
-  }
-  .matrix td {
-    width: 68px;
-    text-align: center;
-  }
-  .matrix thead th:not(:first-child) {
-    text-align: center;
-  }
-  .entity {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    min-width: 0;
-  }
-  .entity a {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    min-width: 0;
-    color: var(--text);
-    font-weight: 500;
-    text-decoration: none;
-  }
-  .entity a:hover .caption {
-    text-decoration: underline;
-    text-underline-offset: 3px;
-    text-decoration-color: var(--border-strong);
-  }
-  .caption {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+  .per-entity a {
+    color: var(--accent);
   }
   @media (max-width: 520px) {
     .who .btn {
       display: none;
-    }
-    .matrix td {
-      width: auto;
     }
   }
 </style>
