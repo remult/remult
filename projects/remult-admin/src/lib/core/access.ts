@@ -1,0 +1,129 @@
+import type {
+  AdminPermission,
+  AdminRule,
+  EntityUIInfo,
+} from '../../../../core/server/remult-admin'
+
+const REGEX_WORDS = /[\s._@-]+/
+
+export type AccessState = 'yes' | 'no' | 'row'
+
+export const PREFILTER_HINT =
+  'apiPrefilter: the server narrows the rows you get'
+export const READ_HINT = 'Read, a funnel when apiPrefilter narrows the rows'
+
+export function accessState(p: AdminPermission): AccessState {
+  return p === 'row' ? 'row' : p ? 'yes' : 'no'
+}
+
+const labels: Record<AccessState, string> = {
+  yes: 'Yes',
+  no: 'No',
+  row: 'Function',
+}
+
+const hints: Record<AccessState, string> = {
+  yes: 'Allowed',
+  no: 'Not allowed',
+  row: 'A function decides per row, the server checks it',
+}
+
+const ruleHints: Partial<Record<AdminRule, string>> = {
+  role: 'by a role',
+  roles: 'by a list of roles',
+  function: 'a function decided for you',
+}
+
+export function accessLabel(s: AccessState): string {
+  return labels[s]
+}
+
+export function accessHint(s: AccessState, rule?: AdminRule): string {
+  const by = rule && s !== 'row' ? ruleHints[rule] : undefined
+  return by ? `${hints[s]}, ${by}` : hints[s]
+}
+
+export type AccessRow = {
+  superKey: string
+  key: string
+  caption: string
+  color?: string
+  read: AccessState
+  create: AccessState
+  update: AccessState
+  delete: AccessState
+  rules: Record<'create' | 'read' | 'update' | 'delete', AdminRule>
+  prefilter: boolean
+}
+
+export function accessRow(
+  t: Pick<
+    EntityUIInfo,
+    | 'superKey'
+    | 'key'
+    | 'caption'
+    | 'color'
+    | 'permissions'
+    | 'rules'
+    | 'apiPrefilter'
+  >,
+  forbidden: readonly string[],
+): AccessRow {
+  return {
+    superKey: t.superKey,
+    key: t.key,
+    caption: t.caption,
+    color: t.color,
+    // listed entities are readable unless a request was refused
+    read: forbidden.includes(t.key) ? 'no' : 'yes',
+    create: accessState(t.permissions.insert),
+    update: accessState(t.permissions.update),
+    delete: accessState(t.permissions.delete),
+    rules: {
+      create: t.rules.insert,
+      read: t.rules.read,
+      update: t.rules.update,
+      delete: t.rules.delete,
+    },
+    prefilter: !!t.apiPrefilter,
+  }
+}
+
+export function initials(name: string | undefined): string {
+  const words = (name ?? '').trim().split(REGEX_WORDS).filter(Boolean)
+  if (!words.length) return '?'
+  const picked = words.length === 1 ? [words[0]] : [words[0], words.at(-1)!]
+  return picked.map((w) => [...w][0].toUpperCase()).join('')
+}
+
+const KNOWN_KEYS = new Set(['id', 'name', 'roles'])
+
+/** User keys beyond id/name/roles, as pretty JSON, or undefined when none. */
+export function userInfoJson(user: object | null | undefined) {
+  if (!user) return undefined
+  const rest = Object.fromEntries(
+    Object.entries(user).filter(([k]) => !KNOWN_KEYS.has(k)),
+  )
+  if (!Object.keys(rest).length) return undefined
+  const seen = new WeakSet<object>()
+  // cycles and BigInt would make JSON.stringify throw
+  return JSON.stringify(
+    rest,
+    (_, v) => {
+      if (typeof v === 'bigint') return String(v)
+      if (v && typeof v === 'object') {
+        if (seen.has(v)) return '[Circular]'
+        seen.add(v)
+      }
+      return v
+    },
+    2,
+  )
+}
+
+export function userRoles(user: { roles?: unknown } | null | undefined) {
+  const roles = user?.roles
+  return Array.isArray(roles)
+    ? roles.map(String).sort((a, b) => a.localeCompare(b))
+    : []
+}
