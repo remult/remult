@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, onTestFailed } from 'vitest'
 import { InMemoryDataProvider } from '../../core/'
-import { Entity, EntityBase, Field, Fields } from '../../core'
+import { Entity, EntityBase, Field, Fields, Relations } from '../../core'
 import { Remult } from '../../core/src/context'
 import { Validators } from '../../core/src/validators'
 
@@ -126,6 +126,71 @@ describe('test subscribe', () => {
     expect(reflect.title).toBe('a')
   })
 })
+describe('field subscribers', () => {
+  const changesOf = (subscribe: (listener: () => void) => void) => {
+    const changes = { count: 0 }
+    subscribe(() => changes.count++)
+    return changes
+  }
+
+  it('notifies a subscriber when an assignment replaces a to-many relation', () => {
+    const remult = new Remult(new InMemoryDataProvider())
+    const parent = remult.repo(parentWithChildren).create({ id: 1 })
+    const changes = changesOf((listener) =>
+      parent.$.children.subscribe(listener),
+    )
+
+    parent.children = [remult.repo(childOfParent).create({ id: 1 })]
+
+    expect(changes.count).toBe(1)
+    expect(parent.children.length).toBe(1)
+  })
+
+  it('skips a subscriber when an assignment writes a field its own value', () => {
+    const remult = new Remult(new InMemoryDataProvider())
+    const row = remult.repo(myEntity).create({ title: 'a' })
+    const changes = changesOf((listener) => row.$.title.subscribe(listener))
+
+    row.title = 'a'
+
+    expect(changes.count).toBe(0)
+  })
+
+  it('skips a subscriber and keeps the old date when an assignment writes an equal date', () => {
+    const remult = new Remult(new InMemoryDataProvider())
+    const row = remult
+      .repo(entityWithDate)
+      .create({ when: new Date('2024-01-01T00:00:00Z') })
+    const before = row.when
+    const changes = changesOf((listener) => row.$.when.subscribe(listener))
+
+    row.when = new Date('2024-01-01T00:00:00Z')
+
+    expect(changes.count).toBe(0)
+    expect(row.when).toBe(before)
+  })
+
+  it('notifies a subscriber when an assignment writes a field a new value', () => {
+    const remult = new Remult(new InMemoryDataProvider())
+    const row = remult.repo(myEntity).create({ title: 'a' })
+    const changes = changesOf((listener) => row.$.title.subscribe(listener))
+
+    row.title = 'b'
+
+    expect(changes.count).toBe(1)
+  })
+
+  it('keeps an unloaded to-many relation out of Object.keys', async () => {
+    const remult = new Remult(new InMemoryDataProvider())
+    await remult.repo(parentWithChildren).insert({ id: 1 })
+    const parent = (await remult.repo(parentWithChildren).findFirst())!
+
+    parent._.subscribe(() => {})
+
+    expect(Object.keys(parent)).not.toContain('children')
+  })
+})
+
 describe('test remult', () => {
   let remult: Remult
   let observed = false
@@ -187,4 +252,26 @@ class entityWithManyToOne extends EntityBase {
   id: number = 0
   @Field(() => myEntity)
   entity?: myEntity
+}
+
+@Entity('entityWithDate')
+class entityWithDate extends EntityBase {
+  @Fields.date()
+  when = new Date()
+}
+
+@Entity('parentWithChildren')
+class parentWithChildren extends EntityBase {
+  @Fields.integer()
+  id = 0
+  @Relations.toMany(() => childOfParent, 'parentId')
+  children?: childOfParent[]
+}
+
+@Entity('childOfParent')
+class childOfParent extends EntityBase {
+  @Fields.integer()
+  id = 0
+  @Fields.integer()
+  parentId = 0
 }
