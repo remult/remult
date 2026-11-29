@@ -133,7 +133,7 @@ describe('field subscribers', () => {
     return changes
   }
 
-  it('hear a to-many relation being replaced', () => {
+  it('notifies a subscriber when an assignment replaces a to-many relation', () => {
     const remult = new Remult(new InMemoryDataProvider())
     const parent = remult.repo(parentWithChildren).create({ id: 1 })
     const changes = changesOf((listener) =>
@@ -146,7 +146,7 @@ describe('field subscribers', () => {
     expect(parent.children.length).toBe(1)
   })
 
-  it('hear nothing when a field is written its own value', () => {
+  it('skips a subscriber when an assignment writes a field its own value', () => {
     const remult = new Remult(new InMemoryDataProvider())
     const row = remult.repo(myEntity).create({ title: 'a' })
     const changes = changesOf((listener) => row.$.title.subscribe(listener))
@@ -156,7 +156,7 @@ describe('field subscribers', () => {
     expect(changes.count).toBe(0)
   })
 
-  it('hear nothing when a field is written an equal date, and keep the old one', () => {
+  it('skips a subscriber and keeps the old date when an assignment writes an equal date', () => {
     const remult = new Remult(new InMemoryDataProvider())
     const row = remult
       .repo(entityWithDate)
@@ -170,7 +170,7 @@ describe('field subscribers', () => {
     expect(row.when).toBe(before)
   })
 
-  it('hear a field written a new value', () => {
+  it('notifies a subscriber when an assignment writes a field a new value', () => {
     const remult = new Remult(new InMemoryDataProvider())
     const row = remult.repo(myEntity).create({ title: 'a' })
     const changes = changesOf((listener) => row.$.title.subscribe(listener))
@@ -180,7 +180,7 @@ describe('field subscribers', () => {
     expect(changes.count).toBe(1)
   })
 
-  it('keep a to-many relation that was not included out of Object.keys', async () => {
+  it('keeps an unloaded to-many relation out of Object.keys', async () => {
     const remult = new Remult(new InMemoryDataProvider())
     await remult.repo(parentWithChildren).insert({ id: 1 })
     const parent = (await remult.repo(parentWithChildren).findFirst())!
