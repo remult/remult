@@ -504,9 +504,9 @@ export type GroupByResult<
     : K extends sumFields[number]
       ? { sum: number }
       : never
-} & { [K in averageFields[number]]: { avg: number } } & {
-  [K in minFields[number]]: { min: entityType[K] }
-} & { [K in maxFields[number]]: { max: entityType[K] } } & {
+} & { [K in averageFields[number]]: { avg: number | null } } & {
+  [K in minFields[number]]: { min: entityType[K] | null }
+} & { [K in maxFields[number]]: { max: entityType[K] | null } } & {
   [K in distinctCountFields[number]]: { distinctCount: number }
 } & {
   $count: number

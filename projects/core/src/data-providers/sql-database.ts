@@ -1072,7 +1072,7 @@ export async function buildGroupBySql(
           x.valueType === Number || operator == 'distinctCount'
         processResultRow.push((sqlResult, theResult) => {
           // AVG, MIN and MAX are NULL when there is no value; keep it instead of turning it into 0
-          if (turnToNumber && !(sqlResult == null && operator !== 'sum'))
+          if (turnToNumber && (sqlResult != null || operator === 'sum'))
             sqlResult = Number(sqlResult)
           if (operator === 'max' || operator === 'min')
             sqlResult = fromDbColumn(x, sqlResult, jsonColumnStorage)

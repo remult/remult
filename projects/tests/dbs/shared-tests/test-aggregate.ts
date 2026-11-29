@@ -84,7 +84,7 @@ export function aggregateTest(
       max: ['date'],
       min: ['date'],
     })
-    expect(results[0].date.max.getFullYear()).toBe(2021)
+    expect(results[0].date.max!.getFullYear()).toBe(2021)
   })
   it('avg, min and max are null when there is no value', async () => {
     @Entity('testAggregateNoValues', { allowApiCrud: true })
