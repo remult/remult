@@ -10,6 +10,7 @@ All notable changes to this project will be documented in this file.
 - A custom `SqlImplementation` must declare `nativeNullSort` ([#1079](https://github.com/remult/remult/pull/1079) by @jycouet).
 - In memory, `$gt`, `$gte`, `$lt` and `$lte` no longer match NULL ([#1079](https://github.com/remult/remult/pull/1079) by @jycouet).
 - On a nullable column, `null` is a value in `$in`, `$nin` and `$ne` ([#1085](https://github.com/remult/remult/issues/1085), [#1089](https://github.com/remult/remult/pull/1089)). `{ n: { $in: [null] } }` returns the null rows on every database. `{ n: { $nin: [1] } }` and `{ n: { $ne: 1 } }` return them too. SQL used to drop those rows (`in (null)`, `<>`).
+- `aggregate` / `groupBy`: `avg`, `min` and `max` are `null` when there is no value (no rows, or all NULL), and typed `| null`. SQL returned `0`, in memory `NaN` / `undefined` ([#1098](https://github.com/remult/remult/issues/1098), [#1100](https://github.com/remult/remult/pull/1100) by @EnesSoydan).
 
 ### Added
 
@@ -28,6 +29,7 @@ All notable changes to this project will be documented in this file.
 ### Fixed
 
 - `repo.metadata.apiInsertAllowed()` follows `allowApiInsert` (it checked `allowApiUpdate`).
+
 - Admin no longer hides fields whose `allowApiUpdate` rule needs the row, they show read only.
 - `paginator()` and `for await` reach rows with a NULL sort key. On Postgres or DuckDB, set `NullSort` ([#1079](https://github.com/remult/remult/pull/1079) by @jycouet).
 - Knex creates a number with a custom `fieldTypeInDb` `not null default 0`, like the other providers ([#1078](https://github.com/remult/remult/pull/1078) by @jycouet).

@@ -1923,15 +1923,15 @@ export type GroupByResult<
       : never
 } & {
   [K in averageFields[number]]: {
-    avg: number
+    avg: number | null
   }
 } & {
   [K in minFields[number]]: {
-    min: entityType[K]
+    min: entityType[K] | null
   }
 } & {
   [K in maxFields[number]]: {
-    max: entityType[K]
+    max: entityType[K] | null
   }
 } & {
   [K in distinctCountFields[number]]: {
