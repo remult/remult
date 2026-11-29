@@ -1806,13 +1806,14 @@ abstract class rowHelperBase<T> {
     this._reportChangedToEntityAndFields()
   }
   _reportChangedToEntityAndFields() {
-    if (this._subscribers) {
-      this._subscribers.reportChanged()
-      for (const field of this.fields) {
-        let ref = field as FieldRefImplementation<T, any>
-        ref._subscribers!.reportChanged()
-      }
-    }
+    if (this._subscribers)
+      batchRefChanges(() => {
+        this._subscribers!.reportChanged()
+        for (const field of this.fields) {
+          let ref = field as FieldRefImplementation<T, any>
+          ref._subscribers!.reportChanged()
+        }
+      })
   }
   hasErrors(): boolean {
     this._subscribers?.reportObserved()
@@ -2297,6 +2298,15 @@ export class rowHelperImplementation<T>
   }
 
   async loadDataFrom(data: any, loadItems?: FieldMetadata[]) {
+    batchRefChanges(() => {
+      for (const col of this.info.fields) {
+        if (this.lookups.has(col.key) || getRelationFieldInfo(col)) continue
+        if (data[col.key] === undefined) {
+          if (!Reflect.deleteProperty(this.instance as object, col.key))
+            this.instance[col.key as keyof T] = undefined!
+        } else this.instance[col.key as keyof T] = data[col.key]
+      }
+    })
     for (const col of this.info.fields) {
       let lu = this.lookups.get(col.key)
       if (lu) {
@@ -2307,11 +2317,7 @@ export class rowHelperImplementation<T>
         } else {
           if (loadItems.includes(col)) await lu.waitLoad()
         }
-      } else if (!getRelationFieldInfo(col))
-        if (data[col.key] === undefined) {
-          if (!Reflect.deleteProperty(this.instance as object, col.key))
-            this.instance[col.key as keyof T] = undefined!
-        } else this.instance[col.key as keyof T] = data[col.key]
+      }
     }
     await this.calcServerExpression()
     this.id = this.getId()
@@ -2749,6 +2755,9 @@ export const LabelTransformer: {
 } =
   remultStatic.labelTransformer ||
   (remultStatic.labelTransformer = tempLabelTransformer)
+const batchRefChanges = (changes: () => void) =>
+  Remult.batchRefChanges ? Remult.batchRefChanges(changes) : changes()
+
 export function buildLabel(
   label: string | ((remult: Remult) => string) | undefined,
   key: string,

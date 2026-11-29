@@ -1,4 +1,11 @@
-import { beforeEach, describe, expect, it, onTestFailed } from 'vitest'
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFailed,
+} from 'vitest'
 import { InMemoryDataProvider } from '../../core/'
 import { Entity, EntityBase, Field, Fields } from '../../core'
 import { Remult } from '../../core/src/context'
@@ -126,6 +133,60 @@ describe('test subscribe', () => {
     expect(reflect.title).toBe('a')
   })
 })
+describe('Remult.batchRefChanges', () => {
+  // Records each field change, and whether it came inside a batch.
+  const batched = () => {
+    const changes: { field: string; inBatch: boolean }[] = []
+    let inBatch = false
+    Remult.batchRefChanges = (run) => {
+      inBatch = true
+      run()
+      inBatch = false
+    }
+    const listen = (row: entityWithTwoFields) => {
+      for (const field of row.$.toArray())
+        field.subscribe(() =>
+          changes.push({ field: field.metadata.key, inBatch }),
+        )
+    }
+    return { changes, listen }
+  }
+
+  afterEach(() => {
+    Remult.batchRefChanges = undefined
+  })
+
+  it('wraps the writes that load a row', async () => {
+    const remult = new Remult(new InMemoryDataProvider())
+    const row = await remult
+      .repo(entityWithTwoFields)
+      .insert({ id: 1, a: 'a', b: 'b' })
+    const { changes, listen } = batched()
+    listen(row)
+    row.a = 'changed a'
+    row.b = 'changed b'
+    changes.length = 0
+
+    row._.undoChanges()
+
+    expect(changes.filter((change) => !change.inBatch)).toEqual([])
+    expect(changes.map((change) => change.field)).toEqual(
+      expect.arrayContaining(['a', 'b']),
+    )
+  })
+
+  it('leaves a write from the app alone', async () => {
+    const remult = new Remult(new InMemoryDataProvider())
+    const row = remult.repo(entityWithTwoFields).create({ id: 1 })
+    const { changes, listen } = batched()
+    listen(row)
+
+    row.a = 'a'
+
+    expect(changes).toEqual([{ field: 'a', inBatch: false }])
+  })
+})
+
 describe('test remult', () => {
   let remult: Remult
   let observed = false
@@ -187,4 +248,14 @@ class entityWithManyToOne extends EntityBase {
   id: number = 0
   @Field(() => myEntity)
   entity?: myEntity
+}
+
+@Entity('entityWithTwoFields')
+class entityWithTwoFields extends EntityBase {
+  @Fields.integer()
+  id = 0
+  @Fields.string()
+  a = ''
+  @Fields.string()
+  b = ''
 }
