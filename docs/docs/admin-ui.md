@@ -6,7 +6,7 @@ llm: 'Built-in /api/admin CRUD UI with entity diagram, gated by allow and config
 
 Enjoy a fully featured Admin UI for your entities, you can do CRUD operations on your entities, view their relationships in the Schema diagram, and ensure secure management with the same validations and authorizations as your application.
 
-![Admin UI home, with the signed in user's access per entity](/admin/home.webp)
+<iframe style="width: 100%; aspect-ratio: 16 / 9" src="https://www.youtube-nocookie.com/embed/otVZFAa__iY" title="Remult Admin UI" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
 
 ## Enabling the Admin UI
 
@@ -80,12 +80,10 @@ Navigate to `/api/admin`. Every request goes through your API, so the admin uses
 - **Schema**: an entity relationship diagram with automatic layouts. Drag entities to arrange them, positions are kept in the browser.
 - **Settings**: rows per page, confirm delete, captions or keys, theme (system, light or dark), live query, and the connection: a bearer token (kept for the tab only), a `localStorage` key to read the token from, and custom headers.
 
+![Admin UI home, with the signed in user's access per entity](/admin/home.webp)
+
 ![Inline edit: edited cells are marked until saved](/admin/table.webp)
 
 ![A row in the drawer, dark theme](/admin/drawer.webp)
 
 ![Schema diagram, dark theme](/admin/schema.webp)
-
-## Demo in video
-
-<iframe style="width: 100%; aspect-ratio: 16 / 9" src="https://www.youtube-nocookie.com/embed/otVZFAa__iY" title="Remult Admin UI" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
