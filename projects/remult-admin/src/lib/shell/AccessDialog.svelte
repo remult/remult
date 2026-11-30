@@ -46,12 +46,10 @@
 
     <div class="body">
       <section class="who" aria-label="User">
-        <Avatar name={user?.name ?? (user ? user.id : undefined)} size={40} />
+        <Avatar name={god.userName} size={40} />
         <div class="id-block">
           {#if user}
-            <span class="name" data-testid="access-name"
-              >{user.name ?? user.id}</span
-            >
+            <span class="name" data-testid="access-name">{god.userName}</span>
             <span class="uid"><span class="k">id</span> {user.id}</span>
           {:else}
             <span class="name" data-testid="access-name">Anonymous</span>

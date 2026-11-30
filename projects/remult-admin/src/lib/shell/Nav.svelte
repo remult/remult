@@ -10,9 +10,7 @@
   import Palette from './Palette.svelte'
   import { entityHref, shell } from './shell.svelte.js'
 
-  const userLabel = $derived(
-    god.user ? (god.user.name ?? god.user.id) : 'Anonymous',
-  )
+  const userLabel = $derived(god.userName ?? 'Anonymous')
 
   let filterInput: HTMLInputElement | undefined = $state()
 

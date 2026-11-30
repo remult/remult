@@ -324,6 +324,11 @@ export class Remult {
   /** A helper callback that is called whenever an entity is created. */
   static entityRefInit?: (ref: EntityRef<any>, row: any) => void
   /**
+   * Wraps Remult's own writes to several fields of one entity so a reactive library can notify its
+   * observers once. MobX would set `Remult.batchRefChanges = runInAction`.
+   */
+  static batchRefChanges?: (changes: () => void) => void
+  /**
    * context that can be used to store custom information that will be disposed as part of the `remult` object.
    *
    * `remult.context` is pre-filled in a framework-agnostic way with:
