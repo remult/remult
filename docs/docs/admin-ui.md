@@ -85,3 +85,7 @@ Navigate to `/api/admin`. Every request goes through your API, so the admin uses
 ![A row in the drawer, dark theme](/admin/drawer.webp)
 
 ![Schema diagram, dark theme](/admin/schema.webp)
+
+## Demo in video
+
+<iframe style="width: 100%; aspect-ratio: 16 / 9" src="https://www.youtube-nocookie.com/embed/otVZFAa__iY" title="Remult Admin UI" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
