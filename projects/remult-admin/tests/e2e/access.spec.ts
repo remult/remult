@@ -56,6 +56,16 @@ test('ops: no roles, deals prefiltered, update and delete by a function', async 
   await expect(panel(page)).toBeHidden()
 })
 
+test('a blank name shows the id', async ({ page }) => {
+  await signInAs(page, 'blank')
+  await page.goto('/#/')
+  await expect(
+    page.getByRole('button', { name: "blank's access" }),
+  ).toBeVisible()
+  const p = await openPanel(page, 'blank')
+  await expect(p.getByTestId('access-name')).toHaveText('blank')
+})
+
 test('anonymous when the token is unknown', async ({ page }) => {
   await signInAs(page, 'nobody')
   await page.goto('/#/')
