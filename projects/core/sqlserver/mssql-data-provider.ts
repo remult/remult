@@ -36,7 +36,10 @@ export class MssqlDataProvider
     return me.pool
   }
 
-  constructor(private pool: ConnectionPool) {}
+  constructor(
+    private pool: ConnectionPool,
+    private isolationLevel?: number,
+  ) {}
 
   // SQL Server caps a VALUES clause at 1000 rows; every row binds at least one parameter in practice.
   maxParametersInOneSqlStatement = 1000
@@ -83,7 +86,8 @@ export class MssqlDataProvider
     action: (dataProvider: SqlImplementation) => Promise<void>,
   ) {
     const tx = this.pool.transaction()
-    await tx.begin()
+    // mssql begins every transaction READ COMMITTED unless told otherwise, ignoring the tedious `options.isolationLevel` default.
+    await tx.begin(this.isolationLevel)
     // A transaction holds one connection and rejects a request while another runs (EREQINPROG), so its queries take turns.
     let previous: Promise<unknown> = Promise.resolve()
     const oneAtATime = <T>(query: () => Promise<T>) => {
@@ -181,5 +185,10 @@ export async function createMssqlDataProvider(
   const mssql = await loadMssql()
   const pool = new mssql.ConnectionPool(config)
   await pool.connect()
-  return new SqlDatabase(new MssqlDataProvider(pool))
+  return new SqlDatabase(
+    new MssqlDataProvider(
+      pool,
+      typeof config === 'string' ? undefined : config.options?.isolationLevel,
+    ),
+  )
 }

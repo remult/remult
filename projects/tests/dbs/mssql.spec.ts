@@ -16,18 +16,19 @@ MssqlSchemaBuilder.logToConsole = false
 describe.skipIf(!process.env['TESTS_SQL_SERVER'])('Native Sql Server', () => {
   let db: SqlDatabase
   let remult: Remult
+  const config = {
+    server: '127.0.0.1',
+    database: 'test2',
+    user: 'sa',
+    password: 'MASTERKEY',
+    options: {
+      enableArithAbort: true,
+      encrypt: false,
+      trustServerCertificate: true,
+    },
+  }
   beforeAll(async () => {
-    db = await createMssqlDataProvider({
-      server: '127.0.0.1',
-      database: 'test2',
-      user: 'sa',
-      password: 'MASTERKEY',
-      options: {
-        enableArithAbort: true,
-        encrypt: false,
-        trustServerCertificate: true,
-      },
-    })
+    db = await createMssqlDataProvider(config)
   })
   afterAll(() => db?.end())
   beforeEach(() => {
@@ -64,10 +65,34 @@ describe.skipIf(!process.env['TESTS_SQL_SERVER'])('Native Sql Server', () => {
       ).toEqual([{ c: 1 }])
     })
   })
+  it('begins transactions at the options.isolationLevel of the config', async () => {
+    const readUncommitted = await createMssqlDataProvider({
+      ...config,
+      options: { ...config.options, isolationLevel: 1 },
+    })
+    const isolation = (db: SqlDatabase) =>
+      db
+        .execute(
+          'select transaction_isolation_level as level from sys.dm_exec_sessions where session_id = @@spid',
+        )
+        .then((r) => r.rows[0].level)
+    try {
+      await readUncommitted.transaction(async (tx) => {
+        expect(await isolation(SqlDatabase.getDb(tx))).toBe(1)
+      })
+      await db.transaction(async (tx) => {
+        expect(await isolation(SqlDatabase.getDb(tx))).toBe(2)
+      })
+    } finally {
+      await readUncommitted.end()
+    }
+  })
   it('runs parallel queries inside a transaction', async () => {
     await db.transaction(async (tx) => {
       const results = await Promise.all(
-        [1, 2, 3, 4, 5].map((i) => tx.execute('select ' + i + ' as a')),
+        [1, 2, 3, 4, 5].map((i) =>
+          SqlDatabase.getDb(tx).execute('select ' + i + ' as a'),
+        ),
       )
       expect(results.map((r) => r.rows[0].a)).toEqual([1, 2, 3, 4, 5])
     })
@@ -75,8 +100,8 @@ describe.skipIf(!process.env['TESTS_SQL_SERVER'])('Native Sql Server', () => {
   it('a failed query inside a transaction does not block the next ones', async () => {
     await db.transaction(async (tx) => {
       const [failed, next] = await Promise.allSettled([
-        tx.execute('select * from no_such_table'),
-        tx.execute('select 2 as a'),
+        SqlDatabase.getDb(tx).execute('select * from no_such_table'),
+        SqlDatabase.getDb(tx).execute('select 2 as a'),
       ])
       expect(failed.status).toBe('rejected')
       expect(next.status === 'fulfilled' && next.value.rows[0].a).toBe(2)

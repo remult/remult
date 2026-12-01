@@ -4822,12 +4822,13 @@ export declare class MssqlDataProvider
   implements SqlImplementation, CanBuildMigrations
 {
   private pool
+  private isolationLevel?
   /**
    * The `mssql` object behind the data provider, for what remult doesn't cover (bulk insert, table valued parameters, streaming ...).
    * Within a transaction of the underlying `SqlImplementation` it is the `mssql` `Transaction`.
    */
   static getDb(dataProvider?: DataProvider): ConnectionPool | Transaction
-  constructor(pool: ConnectionPool)
+  constructor(pool: ConnectionPool, isolationLevel?: number | undefined)
   maxParametersInOneSqlStatement: number
   doesNotSupportReturningSyntax: boolean
   supportsJsonColumnType: boolean
