@@ -64,4 +64,22 @@ describe.skipIf(!process.env['TESTS_SQL_SERVER'])('Native Sql Server', () => {
       ).toEqual([{ c: 1 }])
     })
   })
+  it('runs parallel queries inside a transaction', async () => {
+    await db.transaction(async (tx) => {
+      const results = await Promise.all(
+        [1, 2, 3, 4, 5].map((i) => tx.execute('select ' + i + ' as a')),
+      )
+      expect(results.map((r) => r.rows[0].a)).toEqual([1, 2, 3, 4, 5])
+    })
+  })
+  it('a failed query inside a transaction does not block the next ones', async () => {
+    await db.transaction(async (tx) => {
+      const [failed, next] = await Promise.allSettled([
+        tx.execute('select * from no_such_table'),
+        tx.execute('select 2 as a'),
+      ])
+      expect(failed.status).toBe('rejected')
+      expect(next.status === 'fulfilled' && next.value.rows[0].a).toBe(2)
+    })
+  })
 })

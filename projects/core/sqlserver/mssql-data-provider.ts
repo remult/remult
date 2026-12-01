@@ -84,9 +84,16 @@ export class MssqlDataProvider
   ) {
     const tx = this.pool.transaction()
     await tx.begin()
+    // A transaction holds one connection and rejects a request while another runs (EREQINPROG), so its queries take turns.
+    let previous: Promise<unknown> = Promise.resolve()
+    const oneAtATime = <T>(query: () => Promise<T>) => {
+      const result = previous.then(query)
+      previous = result.catch(() => {})
+      return result
+    }
     try {
       await action({
-        createCommand: () => new MssqlCommand(tx),
+        createCommand: () => new MssqlCommand(tx, oneAtATime),
         entityIsUsedForTheFirstTime: this.entityIsUsedForTheFirstTime,
         transaction: () => {
           throw 'nested transactions not allowed'
@@ -114,7 +121,11 @@ export class MssqlDataProvider
 const insertStatement = /^\s*insert\s+into\s/i
 
 class MssqlCommand implements SqlCommand {
-  constructor(private source: { request(): Request }) {}
+  constructor(
+    private source: { request(): Request },
+    private run: <T>(query: () => Promise<T>) => Promise<T> = (query) =>
+      query(),
+  ) {}
   values: any[] = []
   addParameterAndReturnSqlToken(val: any) {
     return this.param(val)
@@ -140,7 +151,7 @@ class MssqlCommand implements SqlCommand {
     const isInsert = insertStatement.test(sql)
     // Like the sqlite providers, an insert reports the last identity value, see `doesNotSupportReturningSyntax`.
     if (isInsert) sql += ';select cast(scope_identity() as float) as id'
-    const r = await request.query(sql)
+    const r = await this.run(() => request.query(sql))
     if (isInsert) return new MssqlResult([r.recordset?.[0]?.id], undefined)
     return new MssqlResult(r.recordset ?? [], r.recordset?.columns)
   }
