@@ -4805,6 +4805,62 @@ export declare class PostgresSchemaBuilder {
 //[ ] SqlDatabase from ../src/data-providers/sql-database.js is not exported
 ```
 
+## ./sqlserver/index.js
+
+```ts
+export declare function createMssqlDataProvider(
+  config: string | Record<string, any>,
+): Promise<SqlDatabase>
+//[ ] SqlDatabase from TBD is not exported
+export declare function mssqlColumnSyntax(
+  x: FieldMetadata,
+  dbName: string,
+  tableName: string,
+): string
+//[ ] FieldMetadata from TBD is not exported
+export declare class MssqlDataProvider
+  implements SqlImplementation, CanBuildMigrations
+{
+  private pool
+  /**
+   * The `mssql` object behind the data provider, for what remult doesn't cover (bulk insert, table valued parameters, streaming ...).
+   * Within a transaction of the underlying `SqlImplementation` it is the `mssql` `Transaction`.
+   */
+  static getDb(dataProvider?: DataProvider): ConnectionPool | Transaction
+  constructor(pool: ConnectionPool)
+  maxParametersInOneSqlStatement: number
+  doesNotSupportReturningSyntax: boolean
+  supportsJsonColumnType: boolean
+  nativeNullSort: NativeNullSort
+  getLimitSqlSyntax(limit: number, offset: number): string
+  wrapIdentifier: (name: string) => string
+  createCommand(): SqlCommand
+  entityIsUsedForTheFirstTime(entity: EntityMetadata): Promise<void>
+  end(): Promise<void>
+  ensureSchema(entities: EntityMetadata<any>[]): Promise<void>
+  provideMigrationBuilder(builder: MigrationCode): MigrationBuilder
+  transaction(
+    action: (dataProvider: SqlImplementation) => Promise<void>,
+  ): Promise<void>
+}
+//[ ] DataProvider from TBD is not exported
+//[ ] ConnectionPool from TBD is not exported
+//[ ] Transaction from TBD is not exported
+//[ ] NativeNullSort from TBD is not exported
+//[ ] SqlCommand from TBD is not exported
+//[ ] EntityMetadata from TBD is not exported
+//[ ] MigrationCode from TBD is not exported
+//[ ] MigrationBuilder from TBD is not exported
+//[ ] SqlImplementation from TBD is not exported
+export declare class MssqlSchemaBuilder {
+  private pool
+  constructor(pool: SqlDatabase)
+  ensureSchema(entities: EntityMetadata[]): Promise<void>
+  createIfNotExist(entity: EntityMetadata): Promise<void>
+  verifyAllColumns<T extends EntityMetadata>(entity: T): Promise<void>
+}
+```
+
 ## ./remult-knex/index.js
 
 ```ts

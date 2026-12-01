@@ -14,6 +14,7 @@ All notable changes to this project will be documented in this file.
 
 ### Added
 
+- Native SQL Server provider: `createMssqlDataProvider` / `MssqlDataProvider` from `remult/mssql`, built on the `mssql` package (tedious) with real transactions, schema builder and migrations. Knex with the `mssql` client keeps working ([docs](https://remult.dev/docs/installation/database/mssql)).
 - New admin UI: inline or drawer editing, shareable filters in the URL, permission-aware (actions follow `allowApiInsert`, `allowApiUpdate` and `allowApiDelete`) ([docs](https://remult.dev/docs/admin-ui), [#1102](https://github.com/remult/remult/pull/1102) by @jycouet).
 - `admin.entities` hook: hide entities from the admin UI or set their edit mode ([docs](https://remult.dev/docs/admin-ui#choosing-which-entities-to-show), [#1102](https://github.com/remult/remult/pull/1102) by @jycouet).
 - Admin UI shows the signed in user's access (roles, and what they can do per entity) and marks entities whose `apiPrefilter` narrows their rows ([docs](https://remult.dev/docs/admin-ui#permission-aware-ui), [#1102](https://github.com/remult/remult/pull/1102) by @jycouet).
