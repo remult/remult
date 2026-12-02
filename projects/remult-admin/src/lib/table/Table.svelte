@@ -21,6 +21,7 @@
     type TableQuery,
   } from '../query/filter-model.js'
   import { parseQuery, serializeQuery } from '../query/url-state.js'
+  import { captions } from '../relations/caption-cache.svelte.js'
   import Icon, { type IconName } from '../shell/Icon.svelte'
   import { modKey } from '../shell/shell.svelte.js'
   import { toast } from '../shell/Toasts.svelte'
@@ -29,6 +30,7 @@
   import { visibleFields } from './columns.js'
   import ExportCsv from './ExportCsv.svelte'
   import FilterBar from './FilterBar.svelte'
+  import HeaderFilter from './HeaderFilter.svelte'
   import RelationTabs from './RelationTabs.svelte'
   import Row from './Row.svelte'
   import RowDrawer from './RowDrawer.svelte'
@@ -199,19 +201,13 @@
     return new Map(rows.map((r: any) => [r[f.key], r.$count as number]))
   }
 
-  let filterBar: FilterBar | undefined = $state()
+  function captionOf(f: FieldUIInfo) {
+    return (id: unknown) =>
+      data.captions[f.valFieldKey]?.get(id) ?? captions.get(f, id)
+  }
 
   function setFilters(filters: FilterChip[]) {
     setQuery({ ...query, filters, page: 1 })
-  }
-
-  async function copyLink() {
-    try {
-      await navigator.clipboard.writeText(location.href)
-      toast.success('Link copied')
-    } catch {
-      toast.error('Could not copy the link')
-    }
   }
 
   let section: HTMLElement
@@ -459,16 +455,10 @@
     </div>
     <ColumnsMenu {table} {label} />
     <ExportCsv {table} fields={shown} where={request.where} {orderBy} {label} />
-    {#if urlBound}
-      <button class="btn" data-variant="ghost" type="button" onclick={copyLink}>
-        <Icon name="copy" size={14} /> Copy link
-      </button>
-    {/if}
     {@render newButton()}
   </header>
 
   <FilterBar
-    bind:this={filterBar}
     fields={table.fields}
     filters={query.filters}
     pageCaptions={data.captions}
@@ -512,6 +502,7 @@
                   : dir === 'desc'
                     ? 'descending'
                     : undefined}
+                data-bool={f.type === 'boolean' ? '' : undefined}
                 data-num={f.type === 'number' &&
                 !f.values.length &&
                 !f.relationToOne
@@ -538,14 +529,16 @@
                     </span>
                   </button>
                   {#if operatorsFor(f).length}
-                    <button
-                      type="button"
-                      class="type"
-                      aria-label={`Filter on ${label(f)}`}
-                      title={`Filter on ${label(f)} (${typeName(f)})`}
-                      onclick={() => filterBar?.filterOn(f)}
-                      ><Icon name={typeIcon(f)} size={12} /></button
-                    >
+                    <HeaderFilter
+                      field={f}
+                      filters={query.filters}
+                      label={label(f)}
+                      icon={typeIcon(f)}
+                      typeName={typeName(f)}
+                      captionOf={captionOf(f)}
+                      loadCounts={() => countsFor(f)}
+                      onchange={setFilters}
+                    />
                   {:else}
                     <span class="type" title={typeName(f)}
                       ><Icon name={typeIcon(f)} size={12} /></span
@@ -881,7 +874,7 @@
     opacity: 0.4;
     color: var(--text-faint);
   }
-  .type {
+  .th-inner :global(.type) {
     display: flex;
     flex: none;
     align-items: center;
@@ -890,20 +883,28 @@
     background: transparent;
     color: var(--text-faint);
   }
-  button.type {
+  .th-inner :global(button.type) {
     cursor: pointer;
     transition:
       color 100ms var(--ease-out),
       background-color 100ms var(--ease-out);
   }
-  button.type:hover {
+  .th-inner :global(button.type:hover),
+  .th-inner :global(button.type[data-open]) {
     background: var(--bg-hover);
     color: var(--accent);
   }
-  button.type:focus-visible {
+  .th-inner :global(button.type[data-active]) {
+    background: var(--accent-soft);
+    color: var(--accent);
+  }
+  .th-inner :global(button.type:focus-visible) {
     outline-offset: -2px;
   }
-  th[data-num] .type {
+  th[data-bool] .head {
+    justify-content: center;
+  }
+  th[data-num] :global(.type) {
     order: -1;
     padding: 0 6px 0 10px;
   }

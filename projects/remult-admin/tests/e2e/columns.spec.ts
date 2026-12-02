@@ -65,6 +65,9 @@ test('type icon opens the filter on that column; enum values show counts', async
   await cold.check()
   await popover(page).getByRole('button', { name: 'Apply' }).click()
   await expect(page).toHaveURL(REGEX_STATUS_IN)
+  await expect(
+    page.getByRole('button', { name: 'Filter on Status (filtered)' }),
+  ).toBeVisible()
 })
 
 test('text filter starts on contains, even after another header', async ({

@@ -58,8 +58,6 @@
 
   let adding = $state(false)
   let picked: FieldUIInfo | undefined = $state.raw()
-  /** The chip the add popover edits, when opened from a column header. */
-  let editing: Chip | undefined = $state.raw()
   let search = $state('')
   let body: HTMLElement | undefined = $state()
 
@@ -87,14 +85,6 @@
       .sort((a, b) => a.r - b.r)
       .map((x) => x.f)
   })
-
-  /** Opens the editor on that field: its first chip, or a new one. */
-  export function filterOn(f: FieldUIInfo) {
-    editing = filters.find((c) => c.field === f.key)
-    search = ''
-    adding = true
-    choose(f)
-  }
 
   function typeIcon(f: FieldUIInfo): IconName {
     if (f.relationToOne) return 'relation'
@@ -142,7 +132,6 @@
         adding = v
         if (v) {
           picked = undefined
-          editing = undefined
           search = ''
         }
       }
@@ -166,34 +155,19 @@
       <div bind:this={body}>
         {#if picked}
           <PopoverTitle class="sr-only">Filter on {label(picked)}</PopoverTitle>
-          <button
-            class="back"
-            type="button"
-            onclick={() => {
-              editing = undefined
-              choose(undefined)
-            }}
-          >
+          <button class="back" type="button" onclick={() => choose(undefined)}>
             <Icon name="chevron-left" size={13} /> Fields
           </button>
-          {#key `${picked.key}:${editing ? filters.indexOf(editing) : -1}`}
-            <FilterEditor
-              field={picked}
-              chip={editing}
-              label={label(picked)}
-              captionOf={captionOf(picked)}
-              loadCounts={loadCounts(picked)}
-              onapply={(c) => {
-                adding = false
-                onchange(upsertChip(filters, c, editing))
-              }}
-              onremove={editing &&
-                (() => {
-                  adding = false
-                  onchange(filters.filter((x) => x !== editing))
-                })}
-            />
-          {/key}
+          <FilterEditor
+            field={picked}
+            label={label(picked)}
+            captionOf={captionOf(picked)}
+            loadCounts={loadCounts(picked)}
+            onapply={(c) => {
+              adding = false
+              onchange(upsertChip(filters, c))
+            }}
+          />
         {:else}
           <PopoverTitle class="sr-only">Filter by</PopoverTitle>
           <!-- svelte-ignore a11y_no_static_element_interactions -->
