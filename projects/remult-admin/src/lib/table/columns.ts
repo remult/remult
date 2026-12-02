@@ -6,9 +6,7 @@ export type ColumnRules = { hideIds: boolean; hideRelationKeys: boolean }
 export function isRelationKey(f: FieldUIInfo, fields: FieldUIInfo[]): boolean {
   return (
     !f.relationToOne &&
-    fields.some(
-      (x) => x !== f && x.relationToOne && x.valFieldKey === f.key,
-    )
+    fields.some((x) => x !== f && x.relationToOne && x.valFieldKey === f.key)
   )
 }
 

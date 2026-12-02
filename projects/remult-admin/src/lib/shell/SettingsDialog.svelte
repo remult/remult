@@ -239,6 +239,24 @@
           </div>
         </div>
         <label class="row">
+          <span class="label">Hide id columns</span>
+          <input
+            class="switch"
+            type="checkbox"
+            role="switch"
+            bind:checked={settings.hideIds}
+          />
+        </label>
+        <label class="row">
+          <span class="label">Hide relation key columns</span>
+          <input
+            class="switch"
+            type="checkbox"
+            role="switch"
+            bind:checked={settings.hideRelationKeys}
+          />
+        </label>
+        <label class="row">
           <span class="label">Rows per page</span>
           <input
             class="input num"

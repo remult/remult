@@ -15,6 +15,8 @@
   import { session, settings } from '../core/settings.svelte.js'
   import {
     chipsToWhere,
+    facetWhere,
+    operatorsFor,
     type FilterChip,
     type TableQuery,
   } from '../query/filter-model.js'
@@ -23,6 +25,9 @@
   import { modKey } from '../shell/shell.svelte.js'
   import { toast } from '../shell/Toasts.svelte'
   import { orderByFor } from './order.js'
+  import ColumnsMenu from './ColumnsMenu.svelte'
+  import { visibleFields } from './columns.js'
+  import ExportCsv from './ExportCsv.svelte'
   import FilterBar from './FilterBar.svelte'
   import RelationTabs from './RelationTabs.svelte'
   import Row from './Row.svelte'
@@ -87,6 +92,14 @@
     new Set(table.repo.metadata.fields.toArray().map((f) => f.key)),
   )
   const byKey = $derived(new Map(table.fields.map((f) => [f.key, f])))
+  const shown = $derived(
+    visibleFields(
+      table.fields,
+      table.ids,
+      settings,
+      settings.columns[table.superKey],
+    ),
+  )
 
   const orderBy = $derived(
     orderByFor(query.sort, {
@@ -124,10 +137,13 @@
       settings.disableLiveQuery !== true,
   )
 
+  const withParent = (where: EntityFilter<any>) =>
+    parentWhere ? { $and: [where, parentWhere] } : where
+
   const request: LoadRequest = $derived.by(() => {
     const where = chipsToWhere(query.filters, table.fields)
     return {
-      where: parentWhere ? { $and: [where, parentWhere] } : where,
+      where: withParent(where),
       orderBy,
       page: query.page,
       limit: settings.numberOfRows,
@@ -174,6 +190,16 @@
 
   const typeName = (f: FieldUIInfo) =>
     f.relationToOne ? 'relation' : f.values.length ? 'value list' : f.type
+
+  async function countsFor(f: FieldUIInfo) {
+    const rows = await table.repo.groupBy({
+      group: [f.key],
+      where: withParent(facetWhere(query.filters, table.fields, f.key)),
+    })
+    return new Map(rows.map((r: any) => [r[f.key], r.$count as number]))
+  }
+
+  let filterBar: FilterBar | undefined = $state()
 
   function setFilters(filters: FilterChip[]) {
     setQuery({ ...query, filters, page: 1 })
@@ -330,7 +356,7 @@
   // row ids whose related rows show; local to this table, like its query
   const expanded = new SvelteSet<string>()
   let viewWidth = $state(0)
-  const columns = $derived(table.fields.length + 2 + (expandable ? 1 : 0))
+  const columns = $derived(shown.length + 2 + (expandable ? 1 : 0))
 
   function toggle(row: TableRow) {
     if (expanded.has(row.id)) expanded.delete(row.id)
@@ -431,6 +457,8 @@
         <Icon name="chevron-right" />
       </button>
     </div>
+    <ColumnsMenu {table} {label} />
+    <ExportCsv {table} fields={shown} where={request.where} {orderBy} {label} />
     {#if urlBound}
       <button class="btn" data-variant="ghost" type="button" onclick={copyLink}>
         <Icon name="copy" size={14} /> Copy link
@@ -440,10 +468,12 @@
   </header>
 
   <FilterBar
+    bind:this={filterBar}
     fields={table.fields}
     filters={query.filters}
     pageCaptions={data.captions}
     onchange={setFilters}
+    {countsFor}
   />
 
   <div class="scroll" aria-busy={data.loading} bind:clientWidth={viewWidth}>
@@ -473,7 +503,7 @@
                 ><span class="sr-only">Related rows</span></th
               >{/if}
             <th class="gutter"><span class="sr-only">Row status</span></th>
-            {#each table.fields as f (f.key)}
+            {#each shown as f (f.key)}
               {@const dir =
                 query.sort?.field === f.key ? query.sort.dir : undefined}
               <th
@@ -488,26 +518,40 @@
                   ? ''
                   : undefined}
               >
-                <button
-                  type="button"
-                  class="head"
-                  title={`${label(f)} (${typeName(f)}). Sort`}
-                  onclick={() => toggleSort(f)}
-                >
-                  {#if table.ids[f.key]}<span class="key" title="Id"
-                      ><Icon name="key" size={12} /></span
-                    >{/if}
-                  <span class="name">{label(f)}</span>
-                  <span class="sort" data-dir={dir}>
-                    <Icon
-                      name={dir === 'asc' ? 'arrow-up' : 'arrow-down'}
-                      size={12}
-                      stroke={2}
-                    />
-                  </span>
-                  <span class="type"><Icon name={typeIcon(f)} size={12} /></span
+                <div class="th-inner">
+                  <button
+                    type="button"
+                    class="head"
+                    title={`${label(f)} (${typeName(f)}). Sort`}
+                    onclick={() => toggleSort(f)}
                   >
-                </button>
+                    {#if table.ids[f.key]}<span class="key" title="Id"
+                        ><Icon name="key" size={12} /></span
+                      >{/if}
+                    <span class="name">{label(f)}</span>
+                    <span class="sort" data-dir={dir}>
+                      <Icon
+                        name={dir === 'asc' ? 'arrow-up' : 'arrow-down'}
+                        size={12}
+                        stroke={2}
+                      />
+                    </span>
+                  </button>
+                  {#if operatorsFor(f).length}
+                    <button
+                      type="button"
+                      class="type"
+                      aria-label={`Filter on ${label(f)}`}
+                      title={`Filter on ${label(f)} (${typeName(f)})`}
+                      onclick={() => filterBar?.filterOn(f)}
+                      ><Icon name={typeIcon(f)} size={12} /></button
+                    >
+                  {:else}
+                    <span class="type" title={typeName(f)}
+                      ><Icon name={typeIcon(f)} size={12} /></span
+                    >
+                  {/if}
+                </div>
               </th>
             {/each}
             <th class="actions"><span class="sr-only">Actions</span></th>
@@ -519,7 +563,7 @@
               <tr class="skeleton">
                 {#if expandable}<td class="gutter"></td>{/if}
                 <td class="gutter"></td>
-                {#each table.fields as f, j (f.key)}
+                {#each shown as f, j (f.key)}
                   <td
                     ><span style:--w="{40 + ((i * 7 + j * 13) % 50)}%"
                     ></span></td
@@ -532,7 +576,7 @@
             {#each [...data.newRows, ...data.rows] as row (row.id)}
               <Row
                 {row}
-                fields={table.fields}
+                fields={shown}
                 captions={data.captions}
                 canUpdate={!row.isNew && data.can('update')}
                 canDelete={!row.isNew && data.can('delete')}
@@ -783,13 +827,18 @@
     z-index: 2;
     width: 1%;
   }
+  .th-inner {
+    display: flex;
+    align-items: stretch;
+  }
   .head {
     display: flex;
+    flex: 1;
     align-items: center;
     gap: 6px;
-    width: 100%;
+    min-width: 0;
     height: 32px;
-    padding: 0 12px;
+    padding: 0 4px 0 12px;
     border: 0;
     background: transparent;
     color: var(--text-muted);
@@ -810,6 +859,7 @@
   }
   th[data-num] .head {
     justify-content: flex-end;
+    padding: 0 12px 0 4px;
   }
   th[aria-sort] .head {
     color: var(--text);
@@ -833,14 +883,29 @@
   }
   .type {
     display: flex;
-    margin-inline-start: auto;
-    padding-inline-start: 8px;
+    flex: none;
+    align-items: center;
+    padding: 0 10px 0 6px;
+    border: 0;
+    background: transparent;
     color: var(--text-faint);
+  }
+  button.type {
+    cursor: pointer;
+    transition:
+      color 100ms var(--ease-out),
+      background-color 100ms var(--ease-out);
+  }
+  button.type:hover {
+    background: var(--bg-hover);
+    color: var(--accent);
+  }
+  button.type:focus-visible {
+    outline-offset: -2px;
   }
   th[data-num] .type {
     order: -1;
-    margin-inline-start: 0;
-    padding: 0 2px 0 0;
+    padding: 0 6px 0 10px;
   }
   .skeleton td {
     height: var(--row-h);
