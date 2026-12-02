@@ -33,13 +33,9 @@ export const Auths: Record<"better-auth" | "none", AuthInfo | null> = {
       "auth:generate":
         "pnpx @better-auth/cli@latest generate --config ./src/modules/auth/server/auth.ts --output ./src/modules/auth/authEntities.ts -y",
     },
-    devDependencies: () => {
-      const d: Record<string, string> = {
-        "@nerdfolio/remult-better-auth": "0.4.3",
-        "better-auth": "1.6.9",
-      };
-      return d;
-    },
+    devDependencies: () => ({
+      "better-auth": "1.7.29",
+    }),
 
     apiFiles: {
       imports: [

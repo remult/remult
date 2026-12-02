@@ -27,6 +27,7 @@ All notable changes to this project will be documented in this file.
 - `BackendMethod.serializer`: send every backend method's arguments and return value through `args` and `result` (for example superjson). Set it in a file both sides import. Each function receives the calling `Remult` and the `@BackendMethod` options, and may return a promise. `paramTypes` still runs first. With no serializer set, the wire is unchanged ([docs](https://remult.dev/docs/backendMethods#serializing-arguments-and-return-values), [#1068](https://github.com/remult/remult/pull/1068) by @AndrewSouthpaw).
 - `Remult.batchRefChanges`: wrap Remult's own writes to several fields of one row so a reactive library notifies once (`runInAction` for MobX). `loadDataFrom` writes the plain fields in one batch, then loads lookups ([#1106](https://github.com/remult/remult/pull/1106) by @AndrewSouthpaw).
 - `allowDefaultRemult_FOR_TESTS_ONLY()` (`remult/async-hooks`): in tests, `remult` outside a request falls back to the default instance instead of throwing ([#1084](https://github.com/remult/remult/pull/1084) by @AndrewSouthpaw).
+- `remult/module/better-auth`: `remultAdapter` for better-auth, from [@nerdfolio/remult-better-auth](https://github.com/nerdfolio/remult-better-auth). Supports better-auth 1.7 (`consumeOne`), `findMany` offsets are correct on every database, generated relations use the foreign key and `auth:generate` emits `authEntities`. `better-auth` is an optional peer dependency.
 
 ### Changed
 

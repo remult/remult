@@ -1,16 +1,13 @@
 import { betterAuth } from "better-auth";
-import { remultAdapter } from "@nerdfolio/remult-better-auth";
+import { remultAdapter } from "remult/module/better-auth";
 import { env } from "$env/dynamic/private";
 import { authEntities } from "../authEntities.js";
 
 export const auth = betterAuth({
   secret: env.BETTER_AUTH_SECRET,
   database: remultAdapter({
-    // When you `npm run auth:generate` you need to have `authEntities: {}`
-    // It generates all entites needed for better-auth. You might need to check diffs in GIT.
-    // Help: https://github.com/nerdfolio/remult-better-auth
+    // `npm run auth:generate` regenerates ../authEntities.ts from this config (check diffs in GIT).
     authEntities,
-    // authEntities: {},
     usePlural: true,
   }),
 

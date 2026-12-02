@@ -72,6 +72,7 @@
     "@vitest/ui": "3.1.2",
     "ably": "^1.2.33",
     "axios": "^0.28.0",
+    "better-auth": "^1.7.29",
     "better-sqlite3": "^12.2.0",
     "class-validator": "^0.14.0",
     "cloudflare": "^4.4.1",
@@ -124,5 +125,10 @@
     "argon2": false,
     "password-hash": false,
     "fs": false
+  },
+  "overrides": {
+    "better-auth": {
+      "mongodb": "$mongodb"
+    }
   }
 }

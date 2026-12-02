@@ -29,6 +29,7 @@
   "peerDependencies": {
     "@duckdb/node-api": ">=1.3.2-alpha.26",
     "@libsql/client": ">=0.5.6",
+    "better-auth": ">=1.4.22",
     "better-sqlite3": ">=12.2.0",
     "cloudflare": ">=4.4.1",
     "knex": ">=2.4.0",
@@ -43,6 +44,9 @@
       "optional": true
     },
     "@libsql/client": {
+      "optional": true
+    },
+    "better-auth": {
       "optional": true
     },
     "better-sqlite3": {
@@ -102,6 +106,7 @@
     "./graphql": "./graphql.js",
     "./internals": "./internals.js",
     "./remult-nuxt": "./remult-nuxt.js",
-    "./remult-solid-start": "./remult-solid-start.js"
+    "./remult-solid-start": "./remult-solid-start.js",
+    "./module/better-auth": "./module/better-auth/index.js"
   }
 }
