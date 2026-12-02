@@ -3,6 +3,7 @@ import { User } from "../authEntities.js";
 import { auth } from "./auth.js";
 
 // userId (or "*" for everyone) -> until when its session cookie may hold stale data
+// In memory: one server only. With several, disable the cookie cache or broadcast refreshSession (e.g. Postgres NOTIFY).
 const staleUntil = new Map<string, number>();
 
 /** Call after changing data the session carries (roles, ...). No userId: every user. */
