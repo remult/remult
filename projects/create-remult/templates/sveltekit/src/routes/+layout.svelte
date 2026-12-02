@@ -3,7 +3,7 @@
   import { createSubscriber } from "svelte/reactivity";
   import type { LayoutProps } from "./$types";
 
-  let { children, data }: LayoutProps = $props();
+  let { children }: LayoutProps = $props();
 
   // To be done once in the application.
   function initRemultSvelteReactivity() {
@@ -34,8 +34,6 @@
     }
   }
   initRemultSvelteReactivity();
-
-  remult.user = data.user;
 </script>
 
 {@render children?.()}
