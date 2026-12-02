@@ -1,9 +1,5 @@
 import { Allow, Entity, Fields, Relations, Validators } from "remult";
-
-// Following remult module convention.
-export const Roles_Auth = {
-  Auth_Admin: "Auth.Admin",
-} as const;
+import { Roles_Auth } from "./Roles_Auth.js";
 
 @Entity<User>("users", {
   // Admin can do anything
@@ -19,7 +15,7 @@ export class User {
     validate: Validators.unique(),
     allowApiUpdate: false,
   })
-  id!: string;
+  id = "";
 
   @Fields.string({ required: true })
   name = "";
@@ -46,14 +42,14 @@ export class User {
     defaultValue: () => new Date(),
     allowApiUpdate: false,
   })
-  createdAt!: Date;
+  createdAt = new Date();
 
   @Fields.updatedAt({
     required: true,
     defaultValue: () => new Date(),
     allowApiUpdate: false,
   })
-  updatedAt!: Date;
+  updatedAt = new Date();
 
   @Fields.json()
   roles: string[] = [];
@@ -68,7 +64,7 @@ export class Session {
     validate: Validators.unique(),
     allowApiUpdate: false,
   })
-  id!: string;
+  id = "";
 
   @Fields.date({ required: true })
   expiresAt = new Date();
@@ -77,10 +73,10 @@ export class Session {
   token = "";
 
   @Fields.createdAt({ required: true, allowApiUpdate: false })
-  createdAt!: Date;
+  createdAt = new Date();
 
   @Fields.updatedAt({ required: true, allowApiUpdate: false })
-  updatedAt!: Date;
+  updatedAt = new Date();
 
   @Fields.string({ required: false })
   ipAddress = "";
@@ -91,7 +87,7 @@ export class Session {
   @Fields.string({ required: true })
   userId = "";
   @Relations.toOne<Session, User>(() => User, "userId")
-  user!: User;
+  user?: User;
 }
 
 @Entity<Account>("accounts", { allowApiCrud: Roles_Auth.Auth_Admin })
@@ -103,7 +99,7 @@ export class Account {
     validate: Validators.unique(),
     allowApiUpdate: false,
   })
-  id!: string;
+  id = "";
 
   @Fields.string({ required: true })
   accountId = "";
@@ -114,7 +110,7 @@ export class Account {
   @Fields.string({ required: true })
   userId = "";
   @Relations.toOne<Account, User>(() => User, "userId")
-  user!: User;
+  user?: User;
 
   @Fields.string({ required: false })
   accessToken = "";
@@ -138,10 +134,10 @@ export class Account {
   password = "";
 
   @Fields.createdAt({ required: true, allowApiUpdate: false })
-  createdAt!: Date;
+  createdAt = new Date();
 
   @Fields.updatedAt({ required: true, allowApiUpdate: false })
-  updatedAt!: Date;
+  updatedAt = new Date();
 }
 
 @Entity<Verification>("verifications", { allowApiCrud: Roles_Auth.Auth_Admin })
@@ -153,7 +149,7 @@ export class Verification {
     validate: Validators.unique(),
     allowApiUpdate: false,
   })
-  id!: string;
+  id = "";
 
   @Fields.string({ required: true })
   identifier = "";
@@ -169,14 +165,14 @@ export class Verification {
     defaultValue: () => new Date(),
     allowApiUpdate: false,
   })
-  createdAt!: Date;
+  createdAt = new Date();
 
   @Fields.updatedAt({
     required: false,
     defaultValue: () => new Date(),
     allowApiUpdate: false,
   })
-  updatedAt!: Date;
+  updatedAt = new Date();
 }
 
 // Nice to have and use it directly in the auth.ts file.

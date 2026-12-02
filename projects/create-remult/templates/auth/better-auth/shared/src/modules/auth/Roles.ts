@@ -1,4 +1,4 @@
-import { Roles_Auth } from "./authEntities.js";
+import { Roles_Auth } from "./Roles_Auth.js";
 
 /** ALL ROLES of your application. [Learn more](https://remult.dev/docs/modules#roles) */
 export const Roles = {

@@ -1,4 +1,4 @@
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import path from 'node:path'
 import type { BetterAuthOptions } from 'better-auth'
@@ -31,10 +31,11 @@ const OPTIONS = {
 } satisfies BetterAuthOptions
 
 const tmpDir = path.resolve('./tmp/better-auth-spec')
+const schemaFile = path.join(tmpDir, 'auth-schema.ts')
 
 async function generateEntities(usePlural: boolean) {
   const adapter = remultAdapter({ authEntities: {}, usePlural })(OPTIONS)
-  const { code } = await adapter.createSchema!(OPTIONS, 'unused.ts')
+  const { code } = await adapter.createSchema!(OPTIONS, schemaFile)
   const file = path.join(tmpDir, `entities${usePlural ? '-plural' : ''}.ts`)
   const corePath = path.resolve('./projects/core/index.ts')
   writeFileSync(file, code.replace(REGEX_REMULT_IMPORT, `from '${corePath}'`))
@@ -48,13 +49,29 @@ afterAll(() => rmSync(tmpDir, { recursive: true, force: true }))
 describe('better-auth generated schema', () => {
   test('relations point to the foreign key field', async () => {
     const { code } = await remultAdapter({ authEntities: {} })(OPTIONS)
-      .createSchema!(OPTIONS, 'unused.ts')
+      .createSchema!(OPTIONS, schemaFile)
     expect(code).toContain(
       '@Relations.toOne<Session, User>(() => User, "userId")',
     )
     expect(code).toContain(
       'export const authEntities = { User, Session, Account, Verification }',
     )
+  })
+
+  test('Roles_Auth lives in its own file, kept once it exists', async () => {
+    const rolesFile = path.join(tmpDir, 'Roles_Auth.ts')
+    rmSync(rolesFile, { force: true })
+    const code = await schemaFor(OPTIONS)
+    expect(code).toContain("import { Roles_Auth } from './Roles_Auth.js'")
+    expect(code).not.toContain('export const Roles_Auth')
+    expect(readFileSync(rolesFile, 'utf8')).toContain(
+      'Auth_Admin: "Auth.Admin"',
+    )
+
+    writeFileSync(rolesFile, 'export const Roles_Auth = { Mine: "mine" }')
+    await schemaFor(OPTIONS)
+    expect(readFileSync(rolesFile, 'utf8')).toContain('Mine')
+    rmSync(rolesFile)
   })
 
   test('field types and serial ids', async () => {
@@ -100,7 +117,7 @@ describe('better-auth generated schema', () => {
 
 async function schemaFor(options: BetterAuthOptions) {
   const adapter = remultAdapter({ authEntities: {} })(options)
-  return (await adapter.createSchema!(options, 'unused.ts')).code
+  return (await adapter.createSchema!(options, schemaFile)).code
 }
 
 describe('better-auth adapter errors', () => {

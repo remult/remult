@@ -3,6 +3,13 @@ import { RemultBetterAuthError } from './error.js'
 
 const REGEX_BLOCK_COMMENT = /\/\*.*\*\//
 
+export const ROLES_AUTH_FILE = 'Roles_Auth.ts'
+export const ROLES_AUTH_CODE = `// Following remult module convention.
+export const Roles_Auth = {
+  Auth_Admin: "Auth.Admin",
+} as const
+`
+
 type ModelSchema = BetterAuthDBSchema[string]
 type TransformSchemaOptions = {
   useNumberId?: boolean
@@ -22,8 +29,7 @@ export function transformSchema(
 
   return trimLines(`
 	import {Allow, Entity, Fields, Relations, Validators} from 'remult'
-
-	export const Roles_Auth = { Auth_Admin: "Auth.Admin" } as const
+	import { Roles_Auth } from './Roles_Auth.js'
 
 	{{ENTITIES}}
 
@@ -67,14 +73,15 @@ function entityOptions(modelName: string) {
   return `{ allowApiCrud: Roles_Auth.Auth_Admin }`
 }
 
+// better-auth's config loader rejects definite assignments (`x!: T`), so every field gets a value
 function idField({ useNumberId }: { useNumberId: boolean }) {
   if (useNumberId) {
     return `@Fields.autoIncrement({required: true, allowApiUpdate: false})
-		id! : number`
+		id = 0`
   }
   // better-auth generates the id and passes it to create()
   return `@Fields.string({required: true, minLength: 8, maxLength: 40, validate: Validators.unique(), allowApiUpdate: false})
-		id! : string`
+		id = ''`
 }
 
 function transformField(
@@ -122,10 +129,10 @@ function transformField(
     case 'date':
       if (fieldName === 'createdAt') {
         field = `@Fields.createdAt(${props})
-				${fieldName}! : Date`
+				${fieldName} = new Date()`
       } else if (fieldName === 'updatedAt') {
         field = `@Fields.updatedAt(${props})
-				${fieldName}! : Date`
+				${fieldName} = new Date()`
       } else {
         field = `@Fields.date(${props})
 				${fieldName} = new Date()`
@@ -147,7 +154,7 @@ function transformField(
     const toClass = getClassName(references.model)
     field = `${field}
 		@Relations.toOne<${fromClass}, ${toClass}>(() => ${toClass}, "${fieldName}")
-		${fieldName.endsWith('Id') ? `${fieldName.slice(0, -2)}! : ${toClass}` : ''}`
+		${fieldName.endsWith('Id') ? `${fieldName.slice(0, -2)}?: ${toClass}` : ''}`
   }
 
   return field.trim()

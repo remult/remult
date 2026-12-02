@@ -4,6 +4,6 @@ export {
   Session,
   Account,
   Verification,
-  Roles_Auth,
 } from "./authEntities";
+export { Roles_Auth } from "./Roles_Auth";
 export { Roles } from "./Roles";

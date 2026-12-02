@@ -11,7 +11,11 @@ import type { DataProvider, ErrorInfo } from '../../src/data-interfaces.js'
 import type { Repository } from '../../src/remult3/remult3.js'
 import { withRemult } from '../../src/context.js'
 import { RemultBetterAuthError } from './error.js'
-import { transformSchema } from './transform-schema.js'
+import {
+  ROLES_AUTH_CODE,
+  ROLES_AUTH_FILE,
+  transformSchema,
+} from './transform-schema.js'
 import { transformWhereClause } from './transform-where.js'
 
 export { RemultBetterAuthError } from './error.js'
@@ -97,6 +101,8 @@ export function remultAdapter(
     adapter: ({ options, debugLog, getModelName, getDefaultModelName }) => ({
       async createSchema({ file, tables }) {
         debugLog('createSchema', { file, tables })
+        const path = file ?? './auth-schema.ts'
+        await writeRolesFile(path)
         return {
           code: transformSchema(tables, {
             useNumberId: options.advanced?.database?.generateId === 'serial',
@@ -104,7 +110,7 @@ export function remultAdapter(
               capitalize(getDefaultModelName(modelName)),
             getTableName: getModelName,
           }),
-          path: file ?? './auth-schema.ts',
+          path,
           overwrite: true,
         }
       },
@@ -214,6 +220,14 @@ export function remultAdapter(
       options: adapterCfg,
     }),
   })
+}
+
+async function writeRolesFile(schemaFile: string) {
+  const { existsSync, writeFileSync } = await import('node:fs')
+  const { dirname, join } = await import('node:path')
+  const rolesFile = join(dirname(schemaFile), ROLES_AUTH_FILE)
+  // keep roles the app already added
+  if (!existsSync(rolesFile)) writeFileSync(rolesFile, ROLES_AUTH_CODE)
 }
 
 function capitalize(str: string) {
