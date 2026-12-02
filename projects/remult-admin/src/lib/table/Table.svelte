@@ -878,7 +878,9 @@
     display: flex;
     flex: none;
     align-items: center;
-    padding: 0 10px 0 6px;
+    justify-content: center;
+    width: 28px;
+    padding: 0;
     border: 0;
     background: transparent;
     color: var(--text-faint);
@@ -906,7 +908,6 @@
   }
   th[data-num] :global(.type) {
     order: -1;
-    padding: 0 6px 0 10px;
   }
   .skeleton td {
     height: var(--row-h);
