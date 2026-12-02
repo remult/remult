@@ -2,7 +2,7 @@ import { Module } from "remult/server";
 import { authEntities } from "../authEntities.js";
 import { auth as authConfig } from "./auth.js";
 import { remult } from "remult";
-import { Roles } from "../Roles.js";
+import { Roles } from "../../../Roles.js";
 import { addRolesToUsers, stringToArray } from "./authHelpers.js";
 
 export const auth = (o?: { SUPER_ADMIN_EMAILS?: string }) =>
