@@ -307,12 +307,7 @@ export class Remult {
     if (!z.doWork)
       throw Error('The method received is not a valid backend method')
     //@ts-ignore
-    return z.doWork(
-      args,
-      classInstance,
-      this.apiClient.url,
-      buildRestDataProvider(this.apiClient.httpClient),
-    )
+    return z.doWork(args, classInstance, this)
   }
 
   /* @internal*/
@@ -328,6 +323,11 @@ export class Remult {
   }
   /** A helper callback that is called whenever an entity is created. */
   static entityRefInit?: (ref: EntityRef<any>, row: any) => void
+  /**
+   * Wraps Remult's own writes to several fields of one entity so a reactive library can notify its
+   * observers once. MobX would set `Remult.batchRefChanges = runInAction`.
+   */
+  static batchRefChanges?: (changes: () => void) => void
   /**
    * context that can be used to store custom information that will be disposed as part of the `remult` object.
    *

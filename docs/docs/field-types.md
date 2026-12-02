@@ -384,6 +384,43 @@ price=0;
 
 In this example, the `price` field will be stored as a `decimal` with 16 digits in total and 8 digits after the decimal point in the database. This allows you to control the storage format and precision of numeric fields in your database schema.
 
+## allowNull by field type
+
+Migrations create a column `not null` when its type has a default value in the database (`''`, `0`, `false`), and nullable otherwise. `allowNull` defaults to match:
+
+| Field                                                                                                                                                                                                   | `allowNull` by default |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------- |
+| `Fields.string`, `Fields.number`, `Fields.integer`, `Fields.boolean`, `Fields.enum`, `Fields.literal`, `Fields.object`, `ValueListFieldType`, `Relations.toOne`, `Fields.createdAt`, `Fields.updatedAt` | `false`                |
+| `Fields.date`, `Fields.dateOnly`, `Fields.json`, another custom `fieldTypeInDb` (except `integer`, or on a number or boolean)                                                                           | `true`                 |
+| An id                                                                                                                                                                                                   | `false`                |
+
+## Where NULL sorts
+
+When `ORDER BY` does not say, each database puts NULL in its own place:
+
+| Database                                      | asc         | desc        |
+| --------------------------------------------- | ----------- | ----------- |
+| Postgres, Oracle, Redshift                    | NULLS LAST  | NULLS FIRST |
+| DuckDB                                        | NULLS LAST  | NULLS LAST  |
+| SQLite, MySQL, SQL Server, CockroachDB, Mongo | NULLS FIRST | NULLS LAST  |
+
+Without a database (in memory, JSON, and the paginator's next page filter), NULL is the lowest value: first on asc, last on desc. So with `native`, the default, on Postgres, Oracle, Redshift and DuckDB the paginator can skip or repeat rows when a page ends next to a NULL sort key, and `for await` can throw `pagination failure`. Set the order for the whole app in a shared module:
+
+```ts
+// shared/null-sort.ts
+import { NullSort } from 'remult/internals'
+
+NullSort.order = { asc: 'NULLS FIRST', desc: 'NULLS LAST' }
+```
+
+::: warning Import it on both the server and the client
+The server writes the `ORDER BY`, the client builds the next page filter. If they disagree, the paginator skips or repeats rows. On the server, import it before the api is created. On the client, import it where the app starts, since api requests can run before any page loads.
+:::
+
+`ORDER BY` gets `nulls first` or `nulls last` (a `case` on MySQL and SQL Server) only where the setting differs from the database, and only on `allowNull` columns, so a `not null` column like `id` keeps its index. On a database remult does not know, such as a Knex driver not listed above, the `case` is always written. Mongo sorts NULL lowest only: it ignores any other order, with a warning.
+
+A custom `SqlImplementation` declares its database in `nativeNullSort`: where it sorts NULL, and the syntax `ORDER BY` uses to put it elsewhere.
+
 ## Creating Custom Field Types
 
 Sometimes, you may need to create custom field types to handle specific requirements or use cases in your application. By creating custom field types, you can encapsulate the logic for generating, validating, and converting field values.
@@ -515,3 +552,60 @@ export class Contact {
   phone?: Phone
 }
 ```
+
+## Getters that are not fields
+
+The types treat every property on an entity as a field, getters included. So a getter computed from other fields compiles where a field is expected, and then fails at runtime:
+
+```ts
+@Entity('orders')
+export class Order {
+  @Fields.integer()
+  priceCents = 0
+  @Fields.string()
+  priceCurrency = 'USD'
+  get price() {
+    return new Money(this.priceCents, this.priceCurrency)
+  }
+}
+
+repo(Order).find({ where: { price } }) // compiles, throws "Field price not found"
+repo(Order).find({ orderBy: { price: 'asc' } }) // compiles, ignored
+repo(Order).insert({ price }) // compiles, drops the value
+```
+
+Type the getter as `NotAField<...>` to leave it out of `where`, `orderBy`, `insert`, `fields` and the other field types:
+
+```ts
+import type { NotAField } from 'remult'
+
+@Entity('orders')
+export class Order {
+  @Fields.integer()
+  priceCents = 0
+  @Fields.string()
+  priceCurrency = 'USD'
+  get price(): NotAField<Money> { // [!code highlight]
+    return new Money(this.priceCents, this.priceCurrency)
+  }
+  set price(value: Money) {
+    this.priceCents = value.cents
+    this.priceCurrency = value.currency
+  }
+
+  get label(): NotAField<string> { // [!code highlight]
+    return `${this.priceCents / 100} ${this.priceCurrency}`
+  }
+
+  @Fields.json()
+  total = new Money(0, 'USD') // [!code highlight]
+}
+
+repo(Order).find({ where: { price } }) // type error
+repo(Order).find({ where: { total } }) // fine, `total` is a real field
+```
+
+- The marker goes on the property, not on `Money`. `total` holds a `Money` too, but it's stored, so it stays a field.
+- A plain `Money` still assigns to `NotAField<Money>`, so neither the getter nor `order.price = money` needs a cast, and `order.price` reads as a `Money`.
+- It works on a plain property without a decorator too: `tax: NotAField<Money> | null = null`.
+- It's types only. Nothing changes at runtime.

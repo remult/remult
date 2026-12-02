@@ -27,6 +27,7 @@ export type {
   GroupByResult,
   FindFirstOptions,
   ComparisonValueFilter,
+  ComparableTypes,
   ValueFilter,
   IdFilter,
   ContainsStringValueFilter,
@@ -58,6 +59,7 @@ export type {
   IdMetadata,
   FindFirstOptionsBase,
 } from './src/remult3/remult3.js'
+export type { NotAField } from './src/remult3/remult3.js'
 export { standardSchema } from './src/standard-schema/index.js'
 export {
   EntityBase,
@@ -146,7 +148,12 @@ export {
   ProgressListener,
   ForbiddenError,
 } from './src/server-action.js'
-export type { BackendMethodOptions } from './src/server-action.js'
+export type {
+  BackendMethodOptions,
+  BackendMethodSerializer,
+  BackendMethodSerializerContext,
+  BackendMethodValueSerializer,
+} from './src/server-action.js'
 
 export {
   Allow,
@@ -165,7 +172,7 @@ export type {
 } from './src/context.js'
 export type { ExternalHttpProvider } from './src/buildRestDataProvider.js'
 export { Sort } from './src/sort.js'
-export type { SortSegment } from './src/sort.js'
+export type { SortSegment, NativeNullSort, NullOrder } from './src/sort.js'
 export { CompoundIdField } from './src/CompoundIdField.js'
 export { Filter } from './src/filter/filter-interfaces.js'
 export type {

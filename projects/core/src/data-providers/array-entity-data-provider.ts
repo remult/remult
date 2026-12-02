@@ -83,7 +83,7 @@ export class ArrayEntityDataProvider implements EntityDataProvider {
           finishGroup(result: any) {
             result[key] = {
               ...result[key],
-              avg: sum / count,
+              avg: count ? sum / count : null,
             }
             sum = 0
             count = 0
@@ -100,7 +100,7 @@ export class ArrayEntityDataProvider implements EntityDataProvider {
             }
           },
           finishGroup(result: any) {
-            result[key] = { ...result[key], min }
+            result[key] = { ...result[key], min: min ?? null }
             min = undefined
           },
         }
@@ -115,7 +115,7 @@ export class ArrayEntityDataProvider implements EntityDataProvider {
             }
           },
           finishGroup(result: any) {
-            result[key] = { ...result[key], max }
+            result[key] = { ...result[key], max: max ?? null }
             max = undefined
           },
         }
@@ -462,28 +462,33 @@ class FilterConsumerBridgeToObject implements FilterConsumer {
       this.ok = false
   }
 
+  // As in SQL, NULL never matches an ordering comparison.
   public isGreaterOrEqualTo(col: FieldMetadata, val: any): void {
+    this.isNotNull(col)
     if (this.row[this.dbNames.$dbNameOf(col)] < col.valueConverter.toJson(val))
       this.ok = false
   }
 
   public isGreaterThan(col: FieldMetadata, val: any): void {
+    this.isNotNull(col)
     if (this.row[this.dbNames.$dbNameOf(col)] <= col.valueConverter.toJson(val))
       this.ok = false
   }
 
   public isLessOrEqualTo(col: FieldMetadata, val: any): void {
+    this.isNotNull(col)
     if (this.row[this.dbNames.$dbNameOf(col)] > col.valueConverter.toJson(val))
       this.ok = false
   }
 
   public isLessThan(col: FieldMetadata, val: any): void {
+    this.isNotNull(col)
     if (this.row[this.dbNames.$dbNameOf(col)] >= col.valueConverter.toJson(val))
       this.ok = false
   }
   public containsCaseInsensitive(col: FieldMetadata, val: any): void {
     let v = this.row[this.dbNames.$dbNameOf(col)]
-    if (!v) {
+    if (v === undefined || v === null) {
       this.ok = false
       return
     }
@@ -495,7 +500,7 @@ class FilterConsumerBridgeToObject implements FilterConsumer {
   }
   public notContainsCaseInsensitive(col: FieldMetadata, val: any): void {
     let v = this.row[this.dbNames.$dbNameOf(col)]
-    if (!v) {
+    if (v === undefined || v === null) {
       this.ok = false
       return
     }
@@ -507,7 +512,7 @@ class FilterConsumerBridgeToObject implements FilterConsumer {
   }
   public startsWithCaseInsensitive(col: FieldMetadata, val: any): void {
     let v = this.row[this.dbNames.$dbNameOf(col)]
-    if (!v) {
+    if (v === undefined || v === null) {
       this.ok = false
       return
     }
@@ -519,7 +524,7 @@ class FilterConsumerBridgeToObject implements FilterConsumer {
   }
   public endsWithCaseInsensitive(col: FieldMetadata, val: any): void {
     let v = this.row[this.dbNames.$dbNameOf(col)]
-    if (!v) {
+    if (v === undefined || v === null) {
       this.ok = false
       return
     }

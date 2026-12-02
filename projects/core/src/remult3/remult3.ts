@@ -308,12 +308,50 @@ export interface EntityMetadata<entityType = unknown> {
   readonly idMetadata: IdMetadata<entityType>
 }
 
+// Type-only, so nothing ships at runtime. Users never write it, they write `NotAField<T>`.
+declare const notAFieldMarker: unique symbol
+
+/**
+ * Marks one property as not a field, e.g. a getter computed from other fields. It's left out of
+ * `where`, `orderBy`, `insert`, `fields` and the other field types. Types only.
+ *
+ * The marker goes on the property, not on the value's class, so the same class can still be
+ * stored as a real field elsewhere. A plain `T` still assigns to it, so no casts are needed.
+ *
+ * @example
+ * \@Entity('orders')
+ * class Order {
+ *   \@Fields.integer() priceCents = 0
+ *   \@Fields.string() priceCurrency = 'USD'
+ *   get price(): NotAField<Money> {
+ *     return new Money(this.priceCents, this.priceCurrency)
+ *   }
+ * }
+ *
+ * // Type error. Without NotAField this typechecks and throws "field not found".
+ * repo(Order).find({ where: { price: new Money(100, 'USD') } })
+ */
+export type NotAField<T> = T & { readonly [notAFieldMarker]?: true }
+
+// Checks for the marker key, not assignability: an optional key is satisfied by every object.
+type IsNotAField<V> = 0 extends 1 & V
+  ? false // `any`, whose keys include every symbol
+  : [NonNullable<V>] extends [never]
+    ? false // `null` or `undefined` alone, since `keyof never` is every key
+    : typeof notAFieldMarker extends keyof NonNullable<V>
+      ? {} extends Pick<NonNullable<V>, typeof notAFieldMarker>
+        ? true
+        : false // a symbol index signature, e.g. Record<PropertyKey, unknown>
+      : false
+
 export declare type MembersOnly<T> = {
   [K in keyof Omit<T, keyof EntityBase> as T[K] extends Function
     ? never
-    : K extends string
-      ? K
-      : never]: T[K]
+    : IsNotAField<T[K]> extends true
+      ? never
+      : K extends string
+        ? K
+        : never]: T[K]
 }
 //Pick<
 //   T,
@@ -330,8 +368,10 @@ export declare type idType<entityType> = entityType extends {
   : string | number
 
 export type NumericKeys<T> = {
-  [K in keyof T]: T[K] extends number | undefined | null ? K : never
-}[keyof T]
+  [K in keyof MembersOnly<T>]: T[K] extends number | undefined | null
+    ? K
+    : never
+}[keyof MembersOnly<T>]
 
 /**
  * Options for performing aggregation on an entity in the repository.
@@ -464,9 +504,9 @@ export type GroupByResult<
     : K extends sumFields[number]
       ? { sum: number }
       : never
-} & { [K in averageFields[number]]: { avg: number } } & {
-  [K in minFields[number]]: { min: entityType[K] }
-} & { [K in maxFields[number]]: { max: entityType[K] } } & {
+} & { [K in averageFields[number]]: { avg: number | null } } & {
+  [K in minFields[number]]: { min: entityType[K] | null }
+} & { [K in maxFields[number]]: { max: entityType[K] | null } } & {
   [K in distinctCountFields[number]]: { distinctCount: number }
 } & {
   $count: number
@@ -507,6 +547,27 @@ export interface Repository<entityType> {
     id: idType<entityType>,
     options?: FindFirstOptionsBase<entityType>,
   ): Promise<entityType | undefined | null>
+  /** returns the item that matches the id, and throws an `EntityError` with `httpStatusCode` 404 if no item matches
+   * @example
+   * const task = await taskRepo.findIdOrThrow(id)
+   */
+  findIdOrThrow(
+    id: idType<entityType>,
+    options?: FindFirstOptionsBase<entityType>,
+  ): Promise<entityType>
+  /** returns the first item that matches the `where` condition, and throws an `EntityError` with `httpStatusCode` 404 if no item matches
+   * @example
+   * await taskRepo.findFirstOrThrow({ completed: false })
+   */
+  findFirstOrThrow(
+    where?: EntityFilter<entityType>,
+    options?: FindFirstOptions<entityType>,
+  ): Promise<entityType>
+  /** returns the first item that matches the `where` condition, and throws an `EntityError` with `httpStatusCode` 404 if no item matches
+   * @example
+   * await taskRepo.findOneOrThrow({ where: { completed: false } })
+   */
+  findOneOrThrow(options?: FindFirstOptions<entityType>): Promise<entityType>
 
   /**
    * Performs an aggregation on the repository's entity type based on the specified options.
@@ -953,6 +1014,9 @@ export interface LiveQueryChangeInfo<entityType> {
    * to update the component's state based on the live query changes.
    *
    * @param {entityType[] | undefined} prevState The previous state of the array of result items.
+   * @param {{ pos?: 'auto' | 'first' | 'last' }} [options] Controls where added items are placed.
+   * `'auto'` (default) keeps the array sorted by the query's `orderBy` (or the entity's `defaultOrderBy`, falling back to `'last'` when neither is set);
+   * `'first'` prepends added items; `'last'` appends them.
    * @returns {entityType[]} The updated array of result items after applying the changes.
    *
    * @example
@@ -967,7 +1031,10 @@ export interface LiveQueryChangeInfo<entityType> {
    *     .subscribe(info => setTasks(info.applyChanges));
    * }, []);
    */
-  applyChanges(prevState: entityType[] | undefined): entityType[]
+  applyChanges(
+    prevState: entityType[] | undefined,
+    options?: { pos?: 'auto' | 'first' | 'last' },
+  ): entityType[]
 }
 export interface FindOptions<entityType> extends FindOptionsBase<entityType> {
   /** Number of rows returned. _(Defaults to 100 in the browser)_
@@ -991,12 +1058,32 @@ export declare type EntityOrderBy<entityType> = {
   [Properties in keyof Partial<MembersOnly<entityType>>]?: 'asc' | 'desc'
 }
 
+/**
+ * Fields of a type added to this interface accept `$gt`, `$gte`, `$lt` and
+ * `$lte` in an {@link EntityFilter}. The in-memory and JSON providers compare
+ * `valueConverter.toJson` output with `<`/`>`, so it has to sort like the
+ * values, e.g. `Temporal.Instant.toString()` drops trailing zeros and sorts
+ * `00:00:00Z` after `00:00:00.5Z`.
+ * @example
+ * declare module 'remult' {
+ *   interface ComparableTypes {
+ *     instant: Temporal.Instant
+ *   }
+ * }
+ */
+export interface ComparableTypes {}
+
 /**Used to filter the desired result set
  * @see [EntityFilter](http://remult.dev/docs/entityFilter.html)
  */
 export declare type EntityFilter<entityType> = {
   [Properties in keyof Partial<MembersOnly<entityType>>]?:
-    | (Partial<entityType>[Properties] extends number | Date | undefined | null
+    | (Partial<entityType>[Properties] extends
+        | number
+        | Date
+        | ComparableTypes[keyof ComparableTypes]
+        | undefined
+        | null
         ? ComparisonValueFilter<Partial<entityType>[Properties]>
         : Partial<entityType>[Properties] extends string | undefined
           ?
@@ -1557,6 +1644,8 @@ export const flags = {
   liveQueryKeepAliveMs: 30_000,
   /** Version poll while SSE is stale */
   liveQueryPollWhenStaleMs: 1_000,
+  /** Client calls reject with an `EntityError` instead of a plain object. On by default in the next major. */
+  clientErrorsAsEntityError: false,
 }
 
 /*p1 - issues in https://stackblitz.com/edit/demo-allow-delete-based-on-other-entity:

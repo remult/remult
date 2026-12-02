@@ -11,7 +11,7 @@ import type { AllowedForInstance } from '../context.js'
 import { Remult } from '../context.js'
 import type { EntityOptions } from '../entity.js'
 import { Filter } from '../filter/filter-interfaces.js'
-import { Sort } from '../sort.js'
+import { Sort, isNullFirstSort } from '../sort.js'
 import {
   GroupByCountMember,
   GroupByForApiKey,
@@ -140,6 +140,12 @@ export class RepositoryImplementation<entityType>
       httpStatusCode: 404,
     } satisfies ErrorInfo<any>
   }
+  _noMatchError() {
+    return {
+      message: `no row matches the filter in entity ${this.metadata.key}`,
+      httpStatusCode: 404,
+    } satisfies ErrorInfo<any>
+  }
   [getInternalKey]() {
     return this
   }
@@ -147,37 +153,35 @@ export class RepositoryImplementation<entityType>
     orderBy: EntityOrderBy<entityType>,
     lastRow: entityType,
   ): Promise<EntityFilter<entityType>> {
-    let values = new Map<string, any>()
-
-    for (const s of Sort.translateOrderByToSort(this.metadata, orderBy)
-      .Segments) {
-      let existingVal = lastRow[s.field.key as keyof entityType]
-      // if (typeof existingVal !== "string" && typeof existingVal !== "number") {
-      // }
-      // else {
-      //     let ei = getEntitySettings(s.field.valueType, false);
-      //     if (ei) {
-      //         existingVal = await this.remult.repo(s.field.valueType).findId(existingVal);
-      //     }
-      // }
-      values.set(s.field.key, existingVal)
-    }
-
-    let r: EntityFilter<entityType> = { $or: [] }
-    let equalToColumn: FieldMetadata[] = []
-    for (const s of Sort.translateOrderByToSort(this.metadata, orderBy)
-      .Segments) {
-      let f: EntityFilter<any> = {}
-      for (const c of equalToColumn) {
-        f[c.key] = values.get(c.key)
+    const ref = this.getEntityRef(lastRow)
+    const filter: EntityFilter<entityType> = { $or: [] }
+    const or = filter.$or!
+    let equal: EntityFilter<entityType> = {}
+    for (const { field, isDescending } of Sort.translateOrderByToSort(
+      this.metadata,
+      orderBy,
+    ).Segments) {
+      // A string key cannot name an entity member for TypeScript.
+      const keyIs = (condition: unknown) =>
+        ({ [field.key]: condition }) as EntityFilter<entityType>
+      // An unloaded relation reads `undefined`, its id is there.
+      const value =
+        (
+          ref.fields.find(field.key) as IdFieldRef<entityType, unknown>
+        ).getId() ?? null
+      const nullFirst = isNullFirstSort(isDescending)
+      if (value === null) {
+        if (nullFirst) or.push({ ...equal, $not: keyIs(null) })
+      } else {
+        or.push({
+          ...equal,
+          ...keyIs(isDescending ? { $lt: value } : { $gt: value }),
+        })
+        if (field.allowNull && !nullFirst) or.push({ ...equal, ...keyIs(null) })
       }
-      equalToColumn.push(s.field)
-      if (s.isDescending) {
-        f[s.field.key] = { $lt: values.get(s.field.key) }
-      } else f[s.field.key] = { $gt: values.get(s.field.key) }
-      r.$or!.push(f)
+      equal = { ...equal, ...keyIs(value) }
     }
-    return r
+    return filter
   }
 
   relations(item: entityType) {
@@ -1472,6 +1476,32 @@ export class RepositoryImplementation<entityType>
     )
   }
 
+  async findIdOrThrow(
+    id: any,
+    options?: FindFirstOptionsBase<entityType>,
+  ): Promise<entityType> {
+    const row = await this.findId(id, options)
+    if (!row) throw new EntityError(this._notFoundError(id))
+    return row
+  }
+
+  async findFirstOrThrow(
+    where?: EntityFilter<entityType>,
+    options?: FindFirstOptions<entityType>,
+  ): Promise<entityType> {
+    const row = await this.findFirst(where, options)
+    if (!row) throw new EntityError(this._noMatchError())
+    return row
+  }
+
+  async findOneOrThrow(
+    options?: FindFirstOptions<entityType>,
+  ): Promise<entityType> {
+    const row = await this.findOne(options)
+    if (!row) throw new EntityError(this._noMatchError())
+    return row
+  }
+
   async _translateWhereToFilter(
     where?: EntityFilter<entityType>,
   ): Promise<Filter> {
@@ -1776,13 +1806,14 @@ abstract class rowHelperBase<T> {
     this._reportChangedToEntityAndFields()
   }
   _reportChangedToEntityAndFields() {
-    if (this._subscribers) {
-      this._subscribers.reportChanged()
-      for (const field of this.fields) {
-        let ref = field as FieldRefImplementation<T, any>
-        ref._subscribers!.reportChanged()
-      }
-    }
+    if (this._subscribers)
+      batchRefChanges(() => {
+        this._subscribers!.reportChanged()
+        for (const field of this.fields) {
+          let ref = field as FieldRefImplementation<T, any>
+          ref._subscribers!.reportChanged()
+        }
+      })
   }
   hasErrors(): boolean {
     this._subscribers?.reportObserved()
@@ -2267,6 +2298,15 @@ export class rowHelperImplementation<T>
   }
 
   async loadDataFrom(data: any, loadItems?: FieldMetadata[]) {
+    batchRefChanges(() => {
+      for (const col of this.info.fields) {
+        if (this.lookups.has(col.key) || getRelationFieldInfo(col)) continue
+        if (data[col.key] === undefined) {
+          if (!Reflect.deleteProperty(this.instance as object, col.key))
+            this.instance[col.key as keyof T] = undefined!
+        } else this.instance[col.key as keyof T] = data[col.key]
+      }
+    })
     for (const col of this.info.fields) {
       let lu = this.lookups.get(col.key)
       if (lu) {
@@ -2277,11 +2317,7 @@ export class rowHelperImplementation<T>
         } else {
           if (loadItems.includes(col)) await lu.waitLoad()
         }
-      } else if (!getRelationFieldInfo(col))
-        if (data[col.key] === undefined) {
-          if (!Reflect.deleteProperty(this.instance as object, col.key))
-            this.instance[col.key as keyof T] = undefined!
-        } else this.instance[col.key as keyof T] = data[col.key]
+      }
     }
     await this.calcServerExpression()
     this.id = this.getId()
@@ -2719,6 +2755,9 @@ export const LabelTransformer: {
 } =
   remultStatic.labelTransformer ||
   (remultStatic.labelTransformer = tempLabelTransformer)
+const batchRefChanges = (changes: () => void) =>
+  Remult.batchRefChanges ? Remult.batchRefChanges(changes) : changes()
+
 export function buildLabel(
   label: string | ((remult: Remult) => string) | undefined,
   key: string,
@@ -2734,6 +2773,20 @@ export function buildLabel(
   if (result) return result
   if (key) return makeTitle(key)
   return ''
+}
+
+/** Migrations give the column a default value (`''`, `0`, `false`), so it is `not null`. */
+function hasColumnDefault({
+  valueType,
+  valueConverter,
+}: FieldOptions<unknown, unknown>): boolean {
+  if (valueType === Number || valueType === Boolean) return true
+  if (valueType === Date) return false
+  // A relation id is an integer or a string, and its fieldTypeInDb would load the related entity.
+  if (getEntitySettings(valueType, false)) return true
+  const type = valueConverter?.fieldTypeInDb
+  // None is a string column, default ''. `dbid` is a Mongo ObjectId marker, not a column type.
+  return !type || type === 'dbid' || type === 'integer'
 }
 
 export class columnDefsImpl implements FieldMetadata {
@@ -2769,7 +2822,7 @@ export class columnDefsImpl implements FieldMetadata {
         return result
       },
     }) as Required<ValueConverter<any>>
-    this.allowNull = !!this.settings.allowNull
+    this.allowNull = this.settings.allowNull ?? !hasColumnDefault(settings)
     this.valueType = this.settings.valueType
     this.key = this.settings.key!
     this.inputType = this.settings.inputType!
@@ -2904,6 +2957,9 @@ class EntityFullInfo<T> implements EntityMetadata<T> {
       if (idField) this.idMetadata.field = idField
       else this.idMetadata.field = [...this.fields][0]
     }
+    // The database rejects NULL in a primary key.
+    for (const f of this.idMetadata.fields)
+      if (f) (f as columnDefsImpl).allowNull = f.options.allowNull ?? false
   }
   apiUpdateAllowed(item: T) {
     if (this.options.allowApiUpdate === undefined) return false
@@ -2923,7 +2979,7 @@ class EntityFullInfo<T> implements EntityMetadata<T> {
   }
 
   apiInsertAllowed(item: T) {
-    if (this.options.allowApiUpdate === undefined) return false
+    if (this.options.allowApiInsert === undefined) return false
     return !item
       ? this.remult.isAllowedForInstance(undefined, this.options.allowApiInsert)
       : this.getEntityMetadataWithoutBreakingTheEntity(item).apiInsertAllowed
