@@ -1,3 +1,4 @@
+import type { BetterAuthOptions } from "better-auth";
 import { repo } from "remult";
 import { User } from "../authEntities.js";
 import { auth } from "./auth.js";
@@ -8,7 +9,8 @@ const staleUntil = new Map<string, number>();
 
 /** Call after changing data the session carries (roles, ...). No userId: every user. */
 export const refreshSession = (userId = "*") => {
-  const cookieCache = auth.options.session?.cookieCache;
+  const options: BetterAuthOptions = auth.options;
+  const cookieCache = options.session?.cookieCache;
   if (!cookieCache?.enabled) return;
   // after maxAge every cookie re-reads the DB anyway
   staleUntil.set(userId, Date.now() + (cookieCache.maxAge ?? 300) * 1000);
