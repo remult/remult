@@ -3,7 +3,11 @@ import { authEntities } from "../authEntities.js";
 import { auth as authConfig } from "./auth.js";
 import { remult } from "remult";
 import { Roles } from "../../../Roles.js";
-import { addRolesToUsers, stringToArray } from "./authHelpers.js";
+import {
+  addRolesToUsers,
+  isSessionStale,
+  stringToArray,
+} from "./authHelpers.js";
 
 export const auth = (o?: { SUPER_ADMIN_EMAILS?: string }) =>
   new Module({
@@ -18,9 +22,20 @@ export const auth = (o?: { SUPER_ADMIN_EMAILS?: string }) =>
     },
 
     initRequest: async () => {
-      const s = await authConfig.api.getSession({
-        headers: new Headers(remult.context.headers?.getAll()),
+      const headers = new Headers(remult.context.headers?.getAll());
+      // full page load (F5, new tab): skip the cookie cache so role changes show up
+      const pageLoad =
+        remult.context.headers?.get("sec-fetch-dest") === "document";
+      let s = await authConfig.api.getSession({
+        headers,
+        query: { disableCookieCache: pageLoad },
       });
+      if (s && !pageLoad && isSessionStale(s.user.id)) {
+        s = await authConfig.api.getSession({
+          headers,
+          query: { disableCookieCache: true },
+        });
+      }
 
       if (s) {
         const roles = s.user.roles;
