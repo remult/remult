@@ -109,14 +109,16 @@ export declare class ArrayEntityDataProvider implements EntityDataProvider {
   insert(data: any[]): Promise<any[]>
 }
 //[ ] CustomArrayFilter from TBD is not exported
-export declare function BackendMethod<type = unknown>(
-  options: BackendMethodOptions<type>,
-): (
-  target: any,
-  context: ClassMethodDecoratorContextStub<type> | string,
-  descriptor?: any,
-) => any
-//[ ] ClassMethodDecoratorContextStub from TBD is not exported
+export declare namespace BackendMethod {
+  /**
+   * Sends every backend method's arguments and return value through this serializer. Set it in a
+   * file that both the frontend and the backend import, or calls break.
+   * @example
+   * import superjson from 'superjson'
+   * BackendMethod.serializer = { args: superjson, result: superjson }
+   */
+  let serializer: BackendMethodSerializer | undefined
+}
 export interface BackendMethodOptions<type> {
   /**Determines when this `BackendMethod` can execute, see: [Allowed](https://remult.dev/docs/allowed.html)  */
   allowed: AllowedForInstance<type>
@@ -137,6 +139,26 @@ export interface BackendMethodOptions<type> {
   /** EXPERIMENTAL: Determines if the user should be blocked while this `BackendMethod` is running*/
   blockUser?: boolean
   paramTypes?: any[] | (() => any[])
+}
+export interface BackendMethodSerializer {
+  args: BackendMethodValueSerializer
+  result: BackendMethodValueSerializer
+}
+export interface BackendMethodSerializerContext {
+  /** The `Remult` making the call, so a serializer can rebuild entities with `remult.repo(...)`. */
+  remult: Remult
+  /** The options passed to `@BackendMethod`, so a serializer can read settings added to them. */
+  options: BackendMethodOptions<unknown>
+}
+export interface BackendMethodValueSerializer {
+  serialize(
+    value: unknown,
+    context: BackendMethodSerializerContext,
+  ): unknown | Promise<unknown>
+  deserialize(
+    value: unknown,
+    context: BackendMethodSerializerContext,
+  ): unknown | Promise<unknown>
 }
 export const CaptionTransformer: {
   transformLabel: (
@@ -174,6 +196,7 @@ export interface ClassFieldDecoratorContextStub<entityType, valueType> {
 export type ClassType<T> = {
   new (...args: any[]): T
 }
+export interface ComparableTypes {}
 export type ComparisonValueFilter<valueType> = ValueFilter<valueType> & {
   /**
    * Represents a 'GREATER THAN' filter condition where the value must be greater than the specified value.
@@ -536,7 +559,12 @@ export declare class EntityError<entityType = unknown>
 }
 export declare type EntityFilter<entityType> = {
   [Properties in keyof Partial<MembersOnly<entityType>>]?:
-    | (Partial<entityType>[Properties] extends number | Date | undefined | null
+    | (Partial<entityType>[Properties] extends
+        | number
+        | Date
+        | ComparableTypes[keyof ComparableTypes]
+        | undefined
+        | null
         ? ComparisonValueFilter<Partial<entityType>[Properties]>
         : Partial<entityType>[Properties] extends string | undefined
           ?
@@ -1895,15 +1923,15 @@ export type GroupByResult<
       : never
 } & {
   [K in averageFields[number]]: {
-    avg: number
+    avg: number | null
   }
 } & {
   [K in minFields[number]]: {
-    min: entityType[K]
+    min: entityType[K] | null
   }
 } & {
   [K in maxFields[number]]: {
-    max: entityType[K]
+    max: entityType[K] | null
   }
 } & {
   [K in distinctCountFields[number]]: {
@@ -2635,6 +2663,11 @@ export declare class Remult {
   /** A helper callback that is called whenever an entity is created. */
   static entityRefInit?: (ref: EntityRef<any>, row: any) => void
   /**
+   * Wraps Remult's own writes to several fields of one entity so a reactive library can notify its
+   * observers once. MobX would set `Remult.batchRefChanges = runInAction`.
+   */
+  static batchRefChanges?: (changes: () => void) => void
+  /**
    * context that can be used to store custom information that will be disposed as part of the `remult` object.
    *
    * `remult.context` is pre-filled in a framework-agnostic way with:
@@ -2691,6 +2724,27 @@ export interface Repository<entityType> {
     id: idType<entityType>,
     options?: FindFirstOptionsBase<entityType>,
   ): Promise<entityType | undefined | null>
+  /** returns the item that matches the id, and throws an `EntityError` with `httpStatusCode` 404 if no item matches
+   * @example
+   * const task = await taskRepo.findIdOrThrow(id)
+   */
+  findIdOrThrow(
+    id: idType<entityType>,
+    options?: FindFirstOptionsBase<entityType>,
+  ): Promise<entityType>
+  /** returns the first item that matches the `where` condition, and throws an `EntityError` with `httpStatusCode` 404 if no item matches
+   * @example
+   * await taskRepo.findFirstOrThrow({ completed: false })
+   */
+  findFirstOrThrow(
+    where?: EntityFilter<entityType>,
+    options?: FindFirstOptions<entityType>,
+  ): Promise<entityType>
+  /** returns the first item that matches the `where` condition, and throws an `EntityError` with `httpStatusCode` 404 if no item matches
+   * @example
+   * await taskRepo.findOneOrThrow({ where: { completed: false } })
+   */
+  findOneOrThrow(options?: FindFirstOptions<entityType>): Promise<entityType>
   /**
      * Performs an aggregation on the repository's entity type based on the specified options.
      *
@@ -3933,6 +3987,11 @@ export declare function initAsyncHooks(): void
 ## ./server/index.js
 
 ```ts
+export type AdminEditMode = "inline" | "drawer"
+export interface AdminEntityConfig {
+  editMode?: AdminEditMode
+  lockEditMode?: boolean
+}
 export declare function createRemultServer<RequestType>(
   options: RemultServerOptions<RequestType>,
   serverCoreOptions?: ServerCoreOptions<RequestType>,
@@ -4090,6 +4149,22 @@ export interface RemultServerOptions<RequestType> {
   rootPath?: string
   /** The default limit to use for find requests that did not specify a limit */
   defaultGetLimit?: number
+  /** The status for an `Error` thrown without an `httpStatusCode`, like a failed
+   * query or a `TypeError`. Thrown strings, plain objects and `EntityError`s stay 400.
+   *
+   * The client retries reads on a 500 (`flags.error500RetryCount`), so keep that retry
+   * for dev only, where it covers a proxy while the backend restarts.
+   *
+   * @default 400
+   * @example
+   * // server
+   * remultApi({ defaultErrorStatus: 500 })
+   *
+   * // client
+   * import { flags } from 'remult/internals'
+   * flags.error500RetryCount = isDev ? 4 : 0 // isDev: your framework's flag, e.g. import.meta.env.DEV
+   */
+  defaultErrorStatus?: number
   /** When set to true (default) it'll console log each api endpoint that is created */
   logApiEndPoints?: boolean
   /** A subscription server to use for live query and message channels */
@@ -4116,6 +4191,22 @@ export interface RemultServerOptions<RequestType> {
         customHtmlHead?: (remult: Remult) => string
         requireAuthToken?: boolean
         disableLiveQuery?: boolean
+        /** Hide entities from the admin UI or tune how they are edited. UI filtering only, not security.
+         * `false` hides the entity, `true` keeps the defaults, an object overrides them.
+         * @example
+         * admin: {
+         *   allow: Allow.authenticated,
+         *   entities: (entity, remult) => {
+         *     if (remult.isAllowed('admin')) return true
+         *     if (!['tasks', 'contacts'].includes(entity.key)) return false
+         *     return { editMode: 'drawer', lockEditMode: true }
+         *   },
+         * }
+         */
+        entities?: (
+          entity: EntityMetadata,
+          remult: Remult,
+        ) => boolean | AdminEntityConfig
       }
   /** Storage to use for backend methods that use queue */
   queueStorage?: QueueStorage
@@ -4348,6 +4439,22 @@ export interface RemultServerOptions<RequestType> {
   rootPath?: string
   /** The default limit to use for find requests that did not specify a limit */
   defaultGetLimit?: number
+  /** The status for an `Error` thrown without an `httpStatusCode`, like a failed
+   * query or a `TypeError`. Thrown strings, plain objects and `EntityError`s stay 400.
+   *
+   * The client retries reads on a 500 (`flags.error500RetryCount`), so keep that retry
+   * for dev only, where it covers a proxy while the backend restarts.
+   *
+   * @default 400
+   * @example
+   * // server
+   * remultApi({ defaultErrorStatus: 500 })
+   *
+   * // client
+   * import { flags } from 'remult/internals'
+   * flags.error500RetryCount = isDev ? 4 : 0 // isDev: your framework's flag, e.g. import.meta.env.DEV
+   */
+  defaultErrorStatus?: number
   /** When set to true (default) it'll console log each api endpoint that is created */
   logApiEndPoints?: boolean
   /** A subscription server to use for live query and message channels */
@@ -4374,6 +4481,22 @@ export interface RemultServerOptions<RequestType> {
         customHtmlHead?: (remult: Remult) => string
         requireAuthToken?: boolean
         disableLiveQuery?: boolean
+        /** Hide entities from the admin UI or tune how they are edited. UI filtering only, not security.
+         * `false` hides the entity, `true` keeps the defaults, an object overrides them.
+         * @example
+         * admin: {
+         *   allow: Allow.authenticated,
+         *   entities: (entity, remult) => {
+         *     if (remult.isAllowed('admin')) return true
+         *     if (!['tasks', 'contacts'].includes(entity.key)) return false
+         *     return { editMode: 'drawer', lockEditMode: true }
+         *   },
+         * }
+         */
+        entities?: (
+          entity: EntityMetadata,
+          remult: Remult,
+        ) => boolean | AdminEntityConfig
       }
   /** Storage to use for backend methods that use queue */
   queueStorage?: QueueStorage
@@ -4451,6 +4574,7 @@ export interface RemultServerOptions<RequestType> {
 //[ ] LiveQueryStorage from TBD is not exported
 //[ ] Allowed from TBD is not exported
 //[ ] EntityMetadata from TBD is not exported
+//[ ] AdminEntityConfig from TBD is not exported
 //[ ] Module from TBD is not exported
 export type SpecificRoute<RequestType> = {
   get(handler: GenericRequestHandler<RequestType>): SpecificRoute<RequestType>
@@ -4679,6 +4803,62 @@ export declare class PostgresSchemaBuilder {
 }
 //[ ] EntityMetadata from ../src/remult3/remult3.js is not exported
 //[ ] SqlDatabase from ../src/data-providers/sql-database.js is not exported
+```
+
+## ./sqlserver/index.js
+
+```ts
+export declare function createMssqlDataProvider(
+  config: string | Record<string, any>,
+): Promise<SqlDatabase>
+//[ ] SqlDatabase from TBD is not exported
+export declare function mssqlColumnSyntax(
+  x: FieldMetadata,
+  dbName: string,
+  tableName: string,
+): string
+//[ ] FieldMetadata from TBD is not exported
+export declare class MssqlDataProvider
+  implements SqlImplementation, CanBuildMigrations
+{
+  private pool
+  /**
+   * The `mssql` object behind the data provider, for what remult doesn't cover (bulk insert, table valued parameters, streaming ...).
+   * Within a transaction of the underlying `SqlImplementation` it is the `mssql` `Transaction`.
+   */
+  static getDb(dataProvider?: DataProvider): ConnectionPool | Transaction
+  constructor(pool: ConnectionPool)
+  maxParametersInOneSqlStatement: number
+  doesNotSupportReturningSyntax: boolean
+  supportsJsonColumnType: boolean
+  nativeNullSort: NativeNullSort
+  getLimitSqlSyntax(limit: number, offset: number): string
+  wrapIdentifier: (name: string) => string
+  createCommand(): SqlCommand
+  entityIsUsedForTheFirstTime(entity: EntityMetadata): Promise<void>
+  end(): Promise<void>
+  ensureSchema(entities: EntityMetadata<any>[]): Promise<void>
+  provideMigrationBuilder(builder: MigrationCode): MigrationBuilder
+  transaction(
+    action: (dataProvider: SqlImplementation) => Promise<void>,
+  ): Promise<void>
+}
+//[ ] DataProvider from TBD is not exported
+//[ ] ConnectionPool from TBD is not exported
+//[ ] Transaction from TBD is not exported
+//[ ] NativeNullSort from TBD is not exported
+//[ ] SqlCommand from TBD is not exported
+//[ ] EntityMetadata from TBD is not exported
+//[ ] MigrationCode from TBD is not exported
+//[ ] MigrationBuilder from TBD is not exported
+//[ ] SqlImplementation from TBD is not exported
+export declare class MssqlSchemaBuilder {
+  private pool
+  constructor(pool: SqlDatabase)
+  ensureSchema(entities: EntityMetadata[]): Promise<void>
+  createIfNotExist(entity: EntityMetadata): Promise<void>
+  verifyAllColumns<T extends EntityMetadata>(entity: T): Promise<void>
+}
 ```
 
 ## ./remult-knex/index.js
@@ -5159,6 +5339,8 @@ export const flags: {
   liveQueryKeepAliveMs: number
   /** Version poll while SSE is stale */
   liveQueryPollWhenStaleMs: number
+  /** Client calls reject with an `EntityError` instead of a plain object. On by default in the next major. */
+  clientErrorsAsEntityError: boolean
 }
 export declare function getControllerRef<fieldsContainerType>(
   container: fieldsContainerType,

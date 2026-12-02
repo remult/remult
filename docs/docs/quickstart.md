@@ -480,62 +480,53 @@ app.use(
 
 == Microsoft SQL Server
 
-Install knex and tedious:
+Install mssql:
 
 ```sh
-npm i knex tedious
+npm i mssql
 ```
 
 Set the `dataProvider` property:
 
-```ts{5,11-25}
+```ts{5,11-22}
 // index.ts
 
 import express from "express"
 import { remultApi } from "remult/remult-express"
-import { createKnexDataProvider } from "remult/remult-knex"
+import { createMssqlDataProvider } from "remult/mssql"
 
 const app = express()
 
 app.use(
   remultApi({
-    dataProvider: createKnexDataProvider({
-      // Knex client configuration for MSSQL
-      client: "mssql",
-      connection: {
-        server: "127.0.0.1",
-        database: "test",
-        user: "your_database_user",
-        password: "your_database_password",
-        options: {
-          enableArithAbort: true,
-          encrypt: false,
-          instanceName: `sqlexpress`
-        }
+    dataProvider: createMssqlDataProvider({
+      server: "127.0.0.1",
+      database: "test",
+      user: "your_database_user",
+      password: "your_database_password",
+      options: {
+        encrypt: false,
+        trustServerCertificate: true,
+        instanceName: `sqlexpress`
       }
     })
   })
 )
 ```
 
-Or use your existing knex provider
+Or use your existing `mssql` connection pool
 
 ```ts
 import express from 'express'
-import { KnexDataProvider } from 'remult/remult-knex'
+import { SqlDatabase } from 'remult'
+import { MssqlDataProvider } from 'remult/mssql'
 import { remultApi } from 'remult/remult-express'
-import knex from 'knex'
-
-const knexDb = knex({
-  client: '...',
-  connection: '...',
-})
 
 const app = express()
 
 app.use(
   remultApi({
-    dataProvider: new KnexDataProvider(knexDb), // [!code highlight]
+    dataProvider: new SqlDatabase(new MssqlDataProvider(pool)), // [!code highlight]
   }),
 )
 ```

@@ -10,23 +10,39 @@ All notable changes to this project will be documented in this file.
 - A custom `SqlImplementation` must declare `nativeNullSort` ([#1079](https://github.com/remult/remult/pull/1079) by @jycouet).
 - In memory, `$gt`, `$gte`, `$lt` and `$lte` no longer match NULL ([#1079](https://github.com/remult/remult/pull/1079) by @jycouet).
 - On a nullable column, `null` is a value in `$in`, `$nin` and `$ne` ([#1085](https://github.com/remult/remult/issues/1085), [#1089](https://github.com/remult/remult/pull/1089)). `{ n: { $in: [null] } }` returns the null rows on every database. `{ n: { $nin: [1] } }` and `{ n: { $ne: 1 } }` return them too. SQL used to drop those rows (`in (null)`, `<>`).
+- `aggregate` / `groupBy`: `avg`, `min` and `max` are `null` when there is no value (no rows, or all NULL), and typed `| null`. SQL returned `0`, in memory `NaN` / `undefined` ([#1098](https://github.com/remult/remult/issues/1098), [#1100](https://github.com/remult/remult/pull/1100) by @EnesSoydan).
 
 ### Added
 
+- Native SQL Server provider: `createMssqlDataProvider` / `MssqlDataProvider` from `remult/mssql`, built on the `mssql` package (tedious) with real transactions, schema builder and migrations. Knex with the `mssql` client keeps working ([docs](https://remult.dev/docs/installation/database/mssql)).
+- New admin UI: inline or drawer editing, shareable filters in the URL, permission-aware (actions follow `allowApiInsert`, `allowApiUpdate` and `allowApiDelete`) ([docs](https://remult.dev/docs/admin-ui), [#1102](https://github.com/remult/remult/pull/1102) by @jycouet).
+- `admin.entities` hook: hide entities from the admin UI or set their edit mode ([docs](https://remult.dev/docs/admin-ui#choosing-which-entities-to-show), [#1102](https://github.com/remult/remult/pull/1102) by @jycouet).
+- Admin UI shows the signed in user's access (roles, and what they can do per entity) and marks entities whose `apiPrefilter` narrows their rows ([docs](https://remult.dev/docs/admin-ui#permission-aware-ui), [#1102](https://github.com/remult/remult/pull/1102) by @jycouet).
+- `remultApi({ defaultErrorStatus: 500 })`: status of an `Error` thrown without an `httpStatusCode`, 400 by default ([docs](https://remult.dev/docs/ref_remultserveroptions#defaulterrorstatus), [#1094](https://github.com/remult/remult/pull/1094) by @AndrewSouthpaw).
 - `flags.clientErrorsAsEntityError` (`remult/internals`): client calls reject with an `EntityError` instead of a plain object, so `instanceof Error` works and the error has a stack. Off by default, and on by default in the next major ([#1064](https://github.com/remult/remult/pull/1064) by @AndrewSouthpaw).
 - `NullSort` (`remult/internals`): where NULL sorts, for the whole app ([docs](https://remult.dev/docs/field-types#where-null-sorts), [#1079](https://github.com/remult/remult/pull/1079) by @jycouet).
 - `NotAField<T>`: type a getter as `NotAField<Money>` to keep it out of `where`, `orderBy`, `insert`, `fields` and the other field types ([docs](https://remult.dev/docs/field-types#getters-that-are-not-fields), [#1056](https://github.com/remult/remult/pull/1056) by @AndrewSouthpaw).
+- `findIdOrThrow`, `findFirstOrThrow` and `findOneOrThrow` take the same arguments as `findId`, `findFirst` and `findOne`, return the row, and throw an `EntityError` with `httpStatusCode` 404 when none matches. `createIfNotFound` still applies, so `findFirstOrThrow` and `findOneOrThrow` do not throw when it is set ([#1086](https://github.com/remult/remult/pull/1086) by @AndrewSouthpaw).
+- `ComparableTypes`: add a type here and its fields accept `$gt`, `$gte`, `$lt` and `$lte`. The query already ran; only the type rejected it. In memory and JSON compare `valueConverter.toJson`, so that value has to sort like the values ([#1088](https://github.com/remult/remult/pull/1088) by @AndrewSouthpaw).
+- `BackendMethod.serializer`: send every backend method's arguments and return value through `args` and `result` (for example superjson). Set it in a file both sides import. Each function receives the calling `Remult` and the `@BackendMethod` options, and may return a promise. `paramTypes` still runs first. With no serializer set, the wire is unchanged ([docs](https://remult.dev/docs/backendMethods#serializing-arguments-and-return-values), [#1068](https://github.com/remult/remult/pull/1068) by @AndrewSouthpaw).
+- `Remult.batchRefChanges`: wrap Remult's own writes to several fields of one row so a reactive library notifies once (`runInAction` for MobX). `loadDataFrom` writes the plain fields in one batch, then loads lookups ([#1106](https://github.com/remult/remult/pull/1106) by @AndrewSouthpaw).
 - `allowDefaultRemult_FOR_TESTS_ONLY()` (`remult/async-hooks`): in tests, `remult` outside a request falls back to the default instance instead of throwing ([#1084](https://github.com/remult/remult/pull/1084) by @AndrewSouthpaw).
 
 ### Changed
 
 - Database drivers are now optional peer dependencies, so apps only need to install the drivers they use ([#1072](https://github.com/remult/remult/pull/1072) by @AndrewSouthpaw).
+- `applyChanges` keeps the array in `orderBy` (or `defaultOrderBy`) order by default (added items used to go last). `applyChanges(prev, { pos: 'first' | 'last' })` picks the placement instead ([#1025](https://github.com/remult/remult/pull/1025) by @jycouet).
 
 ### Fixed
 
+- `repo.metadata.apiInsertAllowed()` follows `allowApiInsert` (it checked `allowApiUpdate`) ([#1101](https://github.com/remult/remult/pull/1101) by @jycouet).
+- Admin no longer hides fields whose `allowApiUpdate` rule needs the row, they show read only ([#1102](https://github.com/remult/remult/pull/1102) by @jycouet).
+- In memory and JSON, `$contains`, `$notContains`, `$startsWith` and `$endsWith` treat `''` as a value. `{ $notContains: 'milk' }` now returns the empty-string row, as SQL does. NULL still does not match ([#1091](https://github.com/remult/remult/issues/1091), [#1092](https://github.com/remult/remult/pull/1092) by @EnesSoydan).
+- Thanks to @EnesSoydan for their first contribution
 - `paginator()` and `for await` reach rows with a NULL sort key. On Postgres or DuckDB, set `NullSort` ([#1079](https://github.com/remult/remult/pull/1079) by @jycouet).
 - Knex creates a number with a custom `fieldTypeInDb` `not null default 0`, like the other providers ([#1078](https://github.com/remult/remult/pull/1078) by @jycouet).
 - Mongo writes NULL as `null`, so it sorts lowest. Rows with the old `{ $null: '$null' }` marker still match NULL filters ([#1077](https://github.com/remult/remult/pull/1077) by @jycouet).
+- REST error responses keep the `httpStatusCode` of a thrown `Error` instead of returning 400 ([#1075](https://github.com/remult/remult/pull/1075) by @AndrewSouthpaw).
 - REST error responses no longer expose server stack traces ([#1074](https://github.com/remult/remult/pull/1074) by @AndrewSouthpaw).
 - `EntityError` retains its stack and works with `instanceof` in CommonJS builds ([#1065](https://github.com/remult/remult/pull/1065), [#1066](https://github.com/remult/remult/pull/1066) by @AndrewSouthpaw).
 - Relation change tracking is preserved when a query doesn't include the relation ([#1071](https://github.com/remult/remult/pull/1071) by @AndrewSouthpaw).
@@ -81,7 +97,6 @@ All notable changes to this project will be documented in this file.
 - `SqlDatabase.selectToRaw` and `groupByToRaw` map JSON columns using the provider's JSON storage mode; `jsonAsString` can override it when querying a different database.
 - `SseSubscriptionClient` reconnects forever with backoff (was 4 tries), reconnects on `visibilitychange` / `online` / `pageshow`, and recreates a socket that stops delivering events for `flags.sseStaleMs`.
 - `liveQuery` first `next()` no longer waits for the SSE connection.
-- `applyChanges` keeps the array in `orderBy` (or `defaultOrderBy`) order by default (added items used to go last). `applyChanges(prev, { pos: 'first' | 'last' })` picks the placement instead ([#1025](https://github.com/remult/remult/pull/1025) by @jycouet).
 - Each server-side live query carries a version, sent with every change and returned by the keep-alive. The client refetches the snapshot on any version gap, so a dead socket, a half-open socket, or a missed message is recovered within one keep-alive. `LiveQueryChange` has an internal `{ type: 'version', from, to }` member, filtered out before reaching `liveQuery` listeners.
 
 ### Fixed

@@ -15,6 +15,7 @@ import type {
   ErrorInfo,
   Storage,
 } from '../src/data-interfaces.js'
+import { EntityError } from '../src/data-interfaces.js'
 import { liveQueryKeepAliveRoute } from '../src/live-query/SubscriptionChannel.js'
 import type {
   LiveQueryStorage,
@@ -41,7 +42,11 @@ import type {
 import { Action, classBackendMethodsArray } from '../src/server-action.js'
 import { serverActionField } from '../src/server-action-info.js'
 import { remultStatic } from '../src/remult-static.js'
-import { buildEntityInfo } from './remult-admin.js'
+import {
+  buildEntityInfo,
+  resolveAdminPrefilters,
+  type AdminEntityConfig,
+} from './remult-admin.js'
 import { isOfType } from '../src/isOfType.js'
 import { initDataProviderOrJson } from './initDataProviderOrJson.js'
 import { modulesFlatAndOrdered, type Module } from './module.js'
@@ -82,6 +87,22 @@ export interface RemultServerOptions<RequestType> {
   rootPath?: string
   /** The default limit to use for find requests that did not specify a limit */
   defaultGetLimit?: number
+  /** The status for an `Error` thrown without an `httpStatusCode`, like a failed
+   * query or a `TypeError`. Thrown strings, plain objects and `EntityError`s stay 400.
+   *
+   * The client retries reads on a 500 (`flags.error500RetryCount`), so keep that retry
+   * for dev only, where it covers a proxy while the backend restarts.
+   *
+   * @default 400
+   * @example
+   * // server
+   * remultApi({ defaultErrorStatus: 500 })
+   *
+   * // client
+   * import { flags } from 'remult/internals'
+   * flags.error500RetryCount = isDev ? 4 : 0 // isDev: your framework's flag, e.g. import.meta.env.DEV
+   */
+  defaultErrorStatus?: number
   /** When set to true (default) it'll console log each api endpoint that is created */
   logApiEndPoints?: boolean
 
@@ -110,6 +131,22 @@ export interface RemultServerOptions<RequestType> {
         customHtmlHead?: (remult: Remult) => string
         requireAuthToken?: boolean
         disableLiveQuery?: boolean
+        /** Hide entities from the admin UI or tune how they are edited. UI filtering only, not security.
+         * `false` hides the entity, `true` keeps the defaults, an object overrides them.
+         * @example
+         * admin: {
+         *   allow: Allow.authenticated,
+         *   entities: (entity, remult) => {
+         *     if (remult.isAllowed('admin')) return true
+         *     if (!['tasks', 'contacts'].includes(entity.key)) return false
+         *     return { editMode: 'drawer', lockEditMode: true }
+         *   },
+         * }
+         */
+        entities?: (
+          entity: EntityMetadata,
+          remult: Remult,
+        ) => boolean | AdminEntityConfig
       }
 
   /** Storage to use for backend methods that use queue */
@@ -519,10 +556,20 @@ export class RemultServerImplementation<RequestType>
             if (remult.isAllowed(allowed)) {
               if (orig?.params?.id === '__entities-metadata') {
                 res.success(
-                  buildEntityInfo({
+                  await resolveAdminPrefilters(
+                    buildEntityInfo({
+                      remult,
+                      entities: this.entities,
+                      entityConfig: isOfType<{ allow: Allowed }>(
+                        this.options.admin,
+                        'allow',
+                      )
+                        ? this.options.admin.entities
+                        : undefined,
+                    }),
+                    this.entities,
                     remult,
-                    entities: this.entities,
-                  }),
+                  ),
                 )
               } else {
                 let head = '<title>Admin</title>'
@@ -569,14 +616,7 @@ export class RemultServerImplementation<RequestType>
           addRoute: (relativePath, method, handler) => {
             r.route(this.options.rootPath + relativePath)[method](
               this.process(
-                async (
-                  remult,
-                  _,
-                  res,
-                  req,
-                  origRes,
-                  origReq: RequestType,
-                ) =>
+                async (remult, _, res, req, origRes, origReq: RequestType) =>
                   handler({
                     remult,
                     res,
@@ -762,6 +802,7 @@ export class RemultServerImplementation<RequestType>
         req,
         genReq,
         this.options.error,
+        this.options.defaultErrorStatus,
       )
       try {
         if (
@@ -1286,6 +1327,7 @@ class ResponseBridgeToDataApiResponse<RequestType> implements DataApiResponse {
     private req: RequestType | undefined,
     private genReq: GenericRequestInfo,
     private handleError: RemultServerOptions<RequestType>['error'] | undefined,
+    private defaultErrorStatus = 400,
   ) {}
   progress(progress: number): void {}
 
@@ -1321,8 +1363,10 @@ class ResponseBridgeToDataApiResponse<RequestType> implements DataApiResponse {
         exception.isForbiddenError
       ) {
         httpStatusCode = 403
-      } else if (data.modelState) {
+      } else if (data.modelState || exception instanceof EntityError) {
         httpStatusCode = 400
+      } else if (exception instanceof Error) {
+        httpStatusCode = this.defaultErrorStatus
       } else {
         httpStatusCode = 400
       }
