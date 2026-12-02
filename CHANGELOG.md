@@ -26,6 +26,7 @@ All notable changes to this project will be documented in this file.
 - `ComparableTypes`: add a type here and its fields accept `$gt`, `$gte`, `$lt` and `$lte`. The query already ran; only the type rejected it. In memory and JSON compare `valueConverter.toJson`, so that value has to sort like the values ([#1088](https://github.com/remult/remult/pull/1088) by @AndrewSouthpaw).
 - `BackendMethod.serializer`: send every backend method's arguments and return value through `args` and `result` (for example superjson). Set it in a file both sides import. Each function receives the calling `Remult` and the `@BackendMethod` options, and may return a promise. `paramTypes` still runs first. With no serializer set, the wire is unchanged ([docs](https://remult.dev/docs/backendMethods#serializing-arguments-and-return-values), [#1068](https://github.com/remult/remult/pull/1068) by @AndrewSouthpaw).
 - `Remult.batchRefChanges`: wrap Remult's own writes to several fields of one row so a reactive library notifies once (`runInAction` for MobX). `loadDataFrom` writes the plain fields in one batch, then loads lookups ([#1106](https://github.com/remult/remult/pull/1106) by @AndrewSouthpaw).
+- `allowDefaultRemult_FOR_TESTS_ONLY()` (`remult/async-hooks`): in tests, `remult` outside a request falls back to the default instance instead of throwing ([#1084](https://github.com/remult/remult/pull/1084) by @AndrewSouthpaw).
 
 ### Changed
 
