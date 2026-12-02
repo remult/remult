@@ -67,7 +67,7 @@ test('sort click cycles desc, asc, none and updates the URL and order', async ({
   await expect(rows(page)).toHaveCount(25)
   const sortName = page
     .getByRole('columnheader', { name: 'Name' })
-    .getByRole('button')
+    .getByRole('button', { name: 'Name', exact: true })
 
   await sortName.click()
   await expect(page).toHaveURL(REGEX_SORT_NAME_DESC)
