@@ -56,6 +56,82 @@ describe('better-auth generated schema', () => {
       'export const authEntities = { User, Session, Account, Verification }',
     )
   })
+
+  test('field types and serial ids', async () => {
+    const code = await schemaFor({
+      advanced: { database: { generateId: 'serial' } },
+      user: {
+        additionalFields: {
+          age: { type: 'number', defaultValue: 18 },
+          scores: { type: 'number[]' },
+          tags: { type: 'string[]' },
+          birthday: { type: 'date' },
+        },
+      },
+    })
+    expect(code).toContain('@Fields.autoIncrement(')
+    expect(code).toContain('@Fields.integer(')
+    expect(code).toContain('defaultValue: () => 18')
+    expect(code).toContain('scores : number[] = []')
+    expect(code).toContain('tags : string[] = []')
+    expect(code).toContain('birthday = new Date()')
+  })
+
+  test('unsupported fields throw', async () => {
+    await expect(
+      schemaFor({
+        user: { additionalFields: { x: { type: 'nope' as 'string' } } },
+      }),
+    ).rejects.toThrow('Unimplemented field type')
+    await expect(
+      schemaFor({
+        user: {
+          additionalFields: {
+            x: {
+              type: 'string',
+              references: { model: 'user', field: 'email' },
+            },
+          },
+        },
+      }),
+    ).rejects.toThrow('references a non-id field')
+  })
+})
+
+async function schemaFor(options: BetterAuthOptions) {
+  const adapter = remultAdapter({ authEntities: {} })(options)
+  return (await adapter.createSchema!(options, 'unused.ts')).code
+}
+
+describe('better-auth adapter errors', () => {
+  test('unknown model', async () => {
+    const adapter = remultAdapter({
+      authEntities: {},
+      dataProvider: new InMemoryDataProvider(),
+    })(OPTIONS)
+    await expect(
+      adapter.findOne({ model: 'user', where: [{ field: 'id', value: '1' }] }),
+    ).rejects.toThrow('not found')
+  })
+
+  test('a failing data provider is retried', async () => {
+    let calls = 0
+    const adapter = remultAdapter({
+      authEntities: {},
+      dataProvider: async () => {
+        calls++
+        throw new Error('db down')
+      },
+    })(OPTIONS)
+    const where = [{ field: 'id', value: '1' }]
+    await expect(adapter.findOne({ model: 'user', where })).rejects.toThrow(
+      'db down',
+    )
+    await expect(adapter.findOne({ model: 'user', where })).rejects.toThrow(
+      'db down',
+    )
+    expect(calls).toBe(2)
+  })
 })
 
 describe('better-auth memory', () =>
@@ -182,5 +258,78 @@ function suite(usePlural: boolean, createDataProvider: () => DataProvider) {
     expect(
       await adapter.update({ model: 'user', where, update: { name: 'x' } }),
     ).toBeNull()
+  })
+
+  test('where operators and OR', async () => {
+    const count = (where: Parameters<typeof adapter.count>[0]['where']) =>
+      adapter.count({ model: 'user', where })
+    expect(
+      await count([
+        { field: 'email', operator: 'ne', value: 'user1@test.com' },
+      ]),
+    ).toBe(8)
+    expect(
+      await count([
+        {
+          field: 'email',
+          operator: 'in',
+          value: ['user1@test.com', 'user3@test.com'],
+        },
+      ]),
+    ).toBe(2)
+    expect(
+      await count([
+        { field: 'email', operator: 'not_in', value: ['user1@test.com'] },
+      ]),
+    ).toBe(8)
+    expect(
+      await count([{ field: 'email', operator: 'contains', value: 'er4@' }]),
+    ).toBe(1)
+    expect(
+      await count([
+        { field: 'email', operator: 'starts_with', value: 'user5' },
+      ]),
+    ).toBe(1)
+    expect(
+      await count([
+        { field: 'email', operator: 'ends_with', value: '6@test.com' },
+      ]),
+    ).toBe(1)
+    expect(
+      await count([{ field: 'name', operator: 'gte', value: 'user 8' }]),
+    ).toBe(2)
+    expect(
+      await count([
+        { field: 'email', value: 'user1@test.com', connector: 'OR' },
+        { field: 'email', value: 'user3@test.com', connector: 'OR' },
+      ]),
+    ).toBe(2)
+    await expect(
+      count([
+        { field: 'email', value: 'user1@test.com', connector: 'OR' },
+        { field: 'email', value: 'user3@test.com', connector: 'AND' },
+      ]),
+    ).rejects.toThrow('Mixed AND/OR')
+    await expect(
+      count([{ field: 'email', operator: 'nope' as 'eq', value: 'x' }]),
+    ).rejects.toThrow('Unknown operator')
+  })
+
+  test('updateMany, deleteMany and delete by missing id', async () => {
+    const where = [
+      { field: 'name', operator: 'starts_with' as const, value: 'user 7' },
+    ]
+    expect(
+      await adapter.updateMany({
+        model: 'user',
+        where,
+        update: { image: 'img' },
+      }),
+    ).toBe(1)
+    expect(await adapter.deleteMany({ model: 'user', where })).toBe(1)
+    await adapter.delete({
+      model: 'user',
+      where: [{ field: 'id', value: 'missing-id' }],
+    })
   })
 }
