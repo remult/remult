@@ -18,6 +18,9 @@ import {
 import { JsonFileDataProvider } from '../core/server'
 
 const require = createRequire(import.meta.url)
+const [nodeMajor, nodeMinor] = process.versions.node.split('.').map(Number)
+const supportsNodeSqlite =
+  nodeMajor > 22 || (nodeMajor === 22 && nodeMinor >= 5)
 const REGEX_REMULT_IMPORT = /from 'remult'/
 
 const OPTIONS = {
@@ -59,7 +62,7 @@ describe('better-auth memory', () =>
   suite(false, () => new InMemoryDataProvider()))
 describe('better-auth json', () =>
   suite(false, () => new JsonFileDataProvider(path.join(tmpDir, 'json'))))
-describe('better-auth node:sqlite', () =>
+describe.skipIf(!supportsNodeSqlite)('better-auth node:sqlite', () =>
   suite(false, () => {
     const { DatabaseSync } = require('node:sqlite') as {
       DatabaseSync: new (location: string) => NodeSqliteDatabase
@@ -67,7 +70,8 @@ describe('better-auth node:sqlite', () =>
     return new SqlDatabase(
       new NodeSqliteDataProvider(new DatabaseSync(':memory:')),
     )
-  }))
+  }),
+)
 describe('better-auth memory usePlural', () =>
   suite(true, () => new InMemoryDataProvider()))
 
