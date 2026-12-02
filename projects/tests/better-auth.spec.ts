@@ -1,7 +1,7 @@
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import path from 'node:path'
-import { betterAuth, type BetterAuthOptions } from 'better-auth'
+import type { BetterAuthOptions } from 'better-auth'
 import { afterAll, beforeAll, describe, expect, test } from 'vitest'
 import {
   InMemoryDataProvider,
@@ -72,14 +72,12 @@ describe('better-auth memory usePlural', () =>
   suite(true, () => new InMemoryDataProvider()))
 
 function suite(usePlural: boolean, createDataProvider: () => DataProvider) {
-  let adapterFn: ReturnType<typeof remultAdapter>
   let adapter: ReturnType<ReturnType<typeof remultAdapter>>
 
   beforeAll(async () => {
     const authEntities = await generateEntities(usePlural)
     const dataProvider = createDataProvider()
-    adapterFn = remultAdapter({ authEntities, usePlural, dataProvider })
-    adapter = adapterFn(OPTIONS)
+    adapter = remultAdapter({ authEntities, usePlural, dataProvider })(OPTIONS)
     const remult = new Remult(dataProvider)
     await dataProvider.ensureSchema?.(
       Object.values(authEntities).map((e) => remult.repo(e).metadata),
@@ -165,40 +163,20 @@ function suite(usePlural: boolean, createDataProvider: () => DataProvider) {
     ).toBeNull()
   })
 
-  test('sign up, password reset consumes the token', async () => {
-    let resetToken = ''
-    const auth = betterAuth({
-      ...OPTIONS,
-      database: adapterFn,
-      emailAndPassword: {
-        enabled: true,
-        sendResetPassword: async ({ token }) => {
-          resetToken = token
-        },
-      },
+  test('update and delete by a non-id field', async () => {
+    const where = [{ field: 'email', value: 'user2@test.com' }]
+    const updated = await adapter.update<{ name: string }>({
+      model: 'user',
+      where,
+      update: { name: 'renamed' },
     })
-    const email = `reset-${crypto.randomUUID()}@test.com`
-    await auth.api.signUpEmail({
-      body: { email, password: 'old-password', name: 'reset' },
-    })
-    await auth.api.requestPasswordReset({
-      body: { email, redirectTo: '/reset' },
-    })
-    expect(resetToken).not.toBe('')
+    expect(updated?.name).toBe('renamed')
 
-    const res = await auth.api.resetPassword({
-      body: { token: resetToken, newPassword: 'new-password' },
-    })
-    expect(res.status).toBe(true)
-    await expect(
-      auth.api.resetPassword({
-        body: { token: resetToken, newPassword: 'other-password' },
-      }),
-    ).rejects.toThrow()
-
-    const signIn = await auth.api.signInEmail({
-      body: { email, password: 'new-password' },
-    })
-    expect(signIn.user.email).toBe(email)
+    await adapter.delete({ model: 'user', where })
+    expect(await adapter.findOne({ model: 'user', where })).toBeNull()
+    await adapter.delete({ model: 'user', where })
+    expect(
+      await adapter.update({ model: 'user', where, update: { name: 'x' } }),
+    ).toBeNull()
   })
 }
