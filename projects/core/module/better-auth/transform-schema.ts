@@ -10,6 +10,9 @@ const SECRET_FIELDS = [
   'refreshToken',
   'idToken',
 ]
+const USER_MODELS = ['user', 'users']
+// a signed in user reads these of the other users, the rest is for the admin
+const USER_PUBLIC_FIELDS = ['name', 'image']
 
 export const ROLES_AUTH_FILE = 'Roles_Auth.ts'
 export const ROLES_AUTH_CODE = `// Following remult module convention.
@@ -70,11 +73,11 @@ function transformModel(
 }
 
 function entityOptions(modelName: string) {
-  if (['user', 'users'].includes(modelName)) {
+  if (USER_MODELS.includes(modelName)) {
     return `{
 			// admin can do anything
 			allowApiCrud: Roles_Auth.Auth_Admin,
-			// Any one can read
+			// signed in users read id, ${USER_PUBLIC_FIELDS.join(' and ')}
 			allowApiRead: Allow.authenticated
 		}`
   }
@@ -110,7 +113,13 @@ function transformField(
     )
   }
 
-  const props = fieldProps({ required, defaultValue, type, unique, fieldName })
+  const props = fieldProps(modelName, {
+    required,
+    defaultValue,
+    type,
+    unique,
+    fieldName,
+  })
 
   let field: string
   switch (type) {
@@ -168,27 +177,32 @@ function transformField(
   return field.trim()
 }
 
-function fieldProps({
-  required,
-  defaultValue,
-  type,
-  unique,
-  fieldName = '',
-}: DBFieldAttribute): string {
+function fieldProps(
+  modelName: string,
+  { required, defaultValue, type, unique, fieldName = '' }: DBFieldAttribute,
+): string {
   const props = Object.entries({
     required,
     defaultValue: defaultValueProp(defaultValue),
     validate: validators({ type, unique, fieldName }),
     allowApiUpdate: allowApiUpdate({ type, fieldName }),
-    includeInApi:
-      fieldName.includes('email') || SECRET_FIELDS.includes(fieldName)
-        ? false
-        : undefined,
+    includeInApi: includeInApi(modelName, fieldName),
   })
     .filter(([, v]) => v !== undefined)
     .map(([k, v]) => `${k}: ${v}`)
 
   return props.length > 0 ? `{${props.join(', ')}}` : ''
+}
+
+function includeInApi(modelName: string, fieldName: string) {
+  if (fieldName.includes('email') || SECRET_FIELDS.includes(fieldName))
+    return false
+  if (
+    USER_MODELS.includes(modelName) &&
+    !USER_PUBLIC_FIELDS.includes(fieldName)
+  )
+    return 'Roles_Auth.Auth_Admin'
+  return undefined
 }
 
 function allowApiUpdate({

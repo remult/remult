@@ -4,7 +4,7 @@ import { Roles_Auth } from "./Roles_Auth.js";
 @Entity<User>("users", {
   // admin can do anything
   allowApiCrud: Roles_Auth.Auth_Admin,
-  // Any one can read
+  // signed in users read id, name and image
   allowApiRead: Allow.authenticated,
 })
 export class User {
@@ -41,6 +41,7 @@ export class User {
     required: true,
     defaultValue: () => new Date(),
     allowApiUpdate: false,
+    includeInApi: Roles_Auth.Auth_Admin,
   })
   createdAt = new Date();
 
@@ -48,13 +49,17 @@ export class User {
     required: true,
     defaultValue: () => new Date(),
     allowApiUpdate: false,
+    includeInApi: Roles_Auth.Auth_Admin,
   })
   updatedAt = new Date();
 
-  @Fields.json()
+  @Fields.json({ includeInApi: Roles_Auth.Auth_Admin })
   permissions: string[] = [];
 
-  @Fields.boolean({ defaultValue: () => false })
+  @Fields.boolean({
+    defaultValue: () => false,
+    includeInApi: Roles_Auth.Auth_Admin,
+  })
   isDisabled = false;
 }
 

@@ -107,6 +107,18 @@ describe('better-auth generated schema', () => {
     expect(inApi(Account, 'providerId')).toBe(true)
   })
 
+  test('user fields beyond name and image are for the admin', async () => {
+    const { User } = await generateEntities(false)
+    const remult = new Remult(new InMemoryDataProvider())
+    const inApi = (field: string) =>
+      remult.repo(User).metadata.fields.find(field).includedInApi()
+    remult.user = { id: '1' }
+    expect(inApi('name')).toBe(true)
+    expect(inApi('createdAt')).toBe(false)
+    remult.user = { id: '1', roles: ['Auth.Admin'] }
+    expect(inApi('createdAt')).toBe(true)
+  })
+
   test('unsupported fields throw', async () => {
     await expect(
       schemaFor({
