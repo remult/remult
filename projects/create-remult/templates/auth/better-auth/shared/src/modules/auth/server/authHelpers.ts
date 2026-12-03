@@ -1,29 +1,5 @@
-import type { BetterAuthOptions } from "better-auth";
 import { repo } from "remult";
 import { User } from "../authEntities.js";
-import { auth } from "./auth.js";
-
-// userId (or "*" for everyone) -> until when its session cookie may hold stale data
-// In memory: one server only. With several, disable the cookie cache or broadcast refreshSession (e.g. Postgres NOTIFY).
-const staleUntil = new Map<string, number>();
-
-/** Call after changing data the session carries (roles, ...). No userId: every user. */
-export const refreshSession = (userId = "*") => {
-  const options: BetterAuthOptions = auth.options;
-  const cookieCache = options.session?.cookieCache;
-  if (!cookieCache?.enabled) return;
-  // after maxAge every cookie re-reads the DB anyway
-  staleUntil.set(userId, Date.now() + (cookieCache.maxAge ?? 300) * 1000);
-};
-
-export const isSessionStale = (userId: string) => {
-  const now = Date.now();
-  return [userId, "*"].some((key) => {
-    const until = staleUntil.get(key);
-    if (until !== undefined && until <= now) staleUntil.delete(key);
-    return until !== undefined && until > now;
-  });
-};
 
 export const stringToArray = (s?: string): string[] =>
   (s ?? "")
@@ -48,7 +24,6 @@ export const addRolesToUsers = async (emails: string[], roles: string[]) => {
       await repo(User).update(user.id, {
         roles: [...new Set([...user.roles, ...rolesToAdd])],
       });
-      refreshSession(user.id);
       console.info(
         `addRolesToUsers: User`,
         user.email,
