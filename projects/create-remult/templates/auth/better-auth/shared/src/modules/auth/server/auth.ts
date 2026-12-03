@@ -10,13 +10,21 @@ export const auth = betterAuth({
     usePlural: true,
   }),
 
-  // Doors are closed by default: users are managed through remult. Open what you need.
+  // Doors are closed by default: users are managed through remult.
+  // All better-auth endpoints are listed: a commented line is an open door.
   disabledPaths: [
+    // needed to sign up, in and out
+    // "/sign-up/email",
+    // "/sign-in/email",
+    // "/sign-out",
+    // "/get-session",
+
     // user & session writes
     "/update-user",
     "/update-session",
     "/change-email",
     "/delete-user",
+    "/delete-user/callback",
     // these return or need session tokens
     "/list-sessions",
     "/revoke-session",
@@ -27,7 +35,7 @@ export const auth = betterAuth({
     "/verify-password",
     "/request-password-reset",
     "/reset-password",
-    // email verification
+    // email verification: open both once you send verification emails
     "/send-verification-email",
     "/verify-email",
     // social providers
@@ -38,6 +46,10 @@ export const auth = betterAuth({
     "/account-info",
     "/get-access-token",
     "/refresh-token",
+    // health check & error page
+    "/ok",
+    "/error",
+    // "/callback/:id" and "/reset-password/:token" can't be listed: only exact paths match.
   ],
 
   user: {
