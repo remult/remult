@@ -10,6 +10,19 @@ export const auth = betterAuth({
     usePlural: true,
   }),
 
+  user: {
+    additionalFields: {
+      // Set by an admin through remult, never from an auth request.
+      permissions: { type: "string[]", input: false },
+      isDisabled: { type: "boolean", defaultValue: false, input: false },
+    },
+  },
+
+  // config example:
+  emailAndPassword: {
+    enabled: true,
+  },
+
   // Doors are closed by default: users are managed through remult.
   // All better-auth endpoints are listed: a commented line is an open door.
   disabledPaths: [
@@ -18,6 +31,9 @@ export const auth = betterAuth({
     // "/sign-in/email",
     // "/sign-out",
     // "/get-session",
+    // health check & error page
+    // "/ok",
+    // "/error",
 
     // user & session writes
     "/update-user",
@@ -46,22 +62,6 @@ export const auth = betterAuth({
     "/account-info",
     "/get-access-token",
     "/refresh-token",
-    // health check & error page
-    "/ok",
-    "/error",
     // "/callback/:id" and "/reset-password/:token" can't be listed: only exact paths match.
   ],
-
-  user: {
-    additionalFields: {
-      // Set by an admin through remult, never from an auth request.
-      permissions: { type: "string[]", input: false },
-      isDisabled: { type: "boolean", defaultValue: false, input: false },
-    },
-  },
-
-  // config example:
-  emailAndPassword: {
-    enabled: true,
-  },
 });
