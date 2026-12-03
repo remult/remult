@@ -1,4 +1,4 @@
-import { envVariable, Framework } from "./FRAMEWORKS.js";
+import { envVariable, Framework, ServerInfo } from "./FRAMEWORKS.js";
 import { ComponentInfo } from "./utils/prepareInfoReadmeAndHomepage.js";
 import { Import } from "./utils/writeImports.js";
 
@@ -10,7 +10,7 @@ export type AuthInfo = {
   devDependencies?: (server: string) => Record<string, string>;
   dependencies?: (server: string) => Record<string, string>;
 
-  apiFiles?: {
+  apiFiles?: (server: ServerInfo) => {
     imports: Import[];
     serverArguments: string[];
   };
@@ -37,21 +37,27 @@ export const Auths: Record<"better-auth" | "none", AuthInfo | null> = {
       "better-auth": "1.7.29",
     }),
 
-    apiFiles: {
-      imports: [
-        {
-          from: "../modules/auth/server/index.js",
-          imports: ["auth"],
-        },
-      ],
-      serverArguments: [
-        `modules: [
+    apiFiles: (server) => {
+      // sveltekit: dynamic env, so the list is read at runtime and not baked at build
+      const sveltekit = server.name === "sveltekit";
+      return {
+        imports: [
+          {
+            from: "../modules/auth/server/index.js",
+            imports: ["auth"],
+          },
+          ...(sveltekit
+            ? [{ from: "$env/dynamic/private", imports: ["env"] }]
+            : []),
+        ],
+        serverArguments: [
+          `modules: [
   auth({
-    // Add some roles to some users with env variable.
-    // SUPER_ADMIN_EMAILS
+    SUPER_ADMIN_EMAILS: ${sveltekit ? "env.SUPER_ADMIN_EMAILS" : 'process.env["SUPER_ADMIN_EMAILS"]'},
   }),
 ]`,
-      ],
+        ],
+      };
     },
 
     envVariables: (framework) => [
@@ -75,8 +81,7 @@ export const Auths: Record<"better-auth" | "none", AuthInfo | null> = {
       { key: "GITHUB_CLIENT_SECRET", optional: true },
       {
         key: "SUPER_ADMIN_EMAILS",
-        comment:
-          "List of emails that will be given all roles. (comma separated)",
+        comment: "List of emails that get all roles. (comma separated)",
         optional: true,
       },
     ],

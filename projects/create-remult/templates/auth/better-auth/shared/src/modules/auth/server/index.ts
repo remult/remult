@@ -3,27 +3,35 @@ import { authEntities } from "../authEntities.js";
 import { auth as authConfig } from "./auth.js";
 import { remult } from "remult";
 import { Roles } from "../../../Roles.js";
-import { addRolesToUsers, stringToArray } from "./authHelpers.js";
 
-export const auth = (o?: { SUPER_ADMIN_EMAILS?: string }) =>
-  new Module({
+export const auth = (o?: { SUPER_ADMIN_EMAILS?: string }) => {
+  const superAdmins = new Set(
+    (o?.SUPER_ADMIN_EMAILS ?? "")
+      .split(",")
+      .map((email) => email.trim())
+      .filter(Boolean),
+  );
+  const allRoles: string[] = Object.values(Roles);
+
+  return new Module({
     key: "auth",
 
     entities: Object.values(authEntities),
-
-    initApi: async () => {
-      // Add some roles to some users.
-      const emails = stringToArray(o?.SUPER_ADMIN_EMAILS);
-      await addRolesToUsers(emails, Object.values(Roles));
-    },
 
     initRequest: async () => {
       const s = await authConfig.api.getSession({
         headers: new Headers(remult.context.headers?.getAll()),
       });
 
-      if (s) {
-        const roles = s.user.roles;
+      // A disabled user keeps a session, but gets no remult.user.
+      if (s && !s.user.isDisabled) {
+        // Roles are computed on each request, never stored as is:
+        // super admins come from the env, the others from `permissions`.
+        const roles = superAdmins.has(s.user.email)
+          ? allRoles
+          : (s.user.permissions ?? []).filter(
+              (p) => p !== Roles.SuperAdmin && allRoles.includes(p),
+            );
 
         // Tweak the remult.user object.
         remult.user = {
@@ -34,3 +42,4 @@ export const auth = (o?: { SUPER_ADMIN_EMAILS?: string }) =>
       }
     },
   });
+};

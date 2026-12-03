@@ -38,10 +38,11 @@ export function buildApiFile(
     serverArguments.push(`entities: [${entities.join(", ")}]`);
   }
   if (auth) {
-    auth.apiFiles?.imports.forEach((i) => {
+    const apiFiles = auth.apiFiles?.(server);
+    apiFiles?.imports.forEach((i) => {
       imports.push(i);
     });
-    auth.apiFiles?.serverArguments.forEach((a) => {
+    apiFiles?.serverArguments.forEach((a) => {
       serverArguments.push(a);
     });
   }
