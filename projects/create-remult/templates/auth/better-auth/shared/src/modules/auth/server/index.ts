@@ -30,12 +30,10 @@ export const auth = (o?: { ROLES_SUPER_ADMIN_EMAILS?: string }) => {
       }
 
       // Roles are computed on each request, never stored as is:
-      // super admins come from the env, the others from `permissions`.
+      // all of them for the emails of the env, else the known `permissions`.
       const roles = superAdmins.has(s.user.email)
         ? allRoles
-        : (s.user.permissions ?? []).filter(
-            (p) => p !== Roles.SuperAdmin && allRoles.includes(p),
-          );
+        : (s.user.permissions ?? []).filter((p) => allRoles.includes(p));
 
       // Tweak the remult.user object.
       remult.user = {
