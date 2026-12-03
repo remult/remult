@@ -64,7 +64,7 @@ describe("api file variations", async () => {
         }),
         modules: [
           auth({
-            SUPER_ADMIN_EMAILS: process.env["SUPER_ADMIN_EMAILS"],
+            ROLES_SUPER_ADMIN_EMAILS: process.env["ROLES_SUPER_ADMIN_EMAILS"],
           }),
         ],
       });"
@@ -106,7 +106,7 @@ describe("api file variations", async () => {
         }),
         modules: [
           auth({
-            SUPER_ADMIN_EMAILS: env.SUPER_ADMIN_EMAILS,
+            ROLES_SUPER_ADMIN_EMAILS: env.ROLES_SUPER_ADMIN_EMAILS,
           }),
         ],
       });"
@@ -140,7 +140,7 @@ describe("api file variations", async () => {
         },
         modules: [
           auth({
-            SUPER_ADMIN_EMAILS: env.SUPER_ADMIN_EMAILS,
+            ROLES_SUPER_ADMIN_EMAILS: env.ROLES_SUPER_ADMIN_EMAILS,
           }),
         ],
       });"
@@ -162,7 +162,7 @@ describe("api file variations", async () => {
       export const api = remultApi({
         modules: [
           auth({
-            SUPER_ADMIN_EMAILS: process.env["SUPER_ADMIN_EMAILS"],
+            ROLES_SUPER_ADMIN_EMAILS: process.env["ROLES_SUPER_ADMIN_EMAILS"],
           }),
         ],
       });"
@@ -452,7 +452,7 @@ import { Roles } from "./Roles.js";`),
         entities: [Task],
         modules: [
           auth({
-            SUPER_ADMIN_EMAILS: process.env["SUPER_ADMIN_EMAILS"],
+            ROLES_SUPER_ADMIN_EMAILS: process.env["ROLES_SUPER_ADMIN_EMAILS"],
           }),
         ],
       });

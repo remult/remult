@@ -4,9 +4,9 @@ import { auth as authConfig } from "./auth.js";
 import { remult } from "remult";
 import { Roles } from "../../../Roles.js";
 
-export const auth = (o?: { SUPER_ADMIN_EMAILS?: string }) => {
+export const auth = (o?: { ROLES_SUPER_ADMIN_EMAILS?: string }) => {
   const superAdmins = new Set(
-    (o?.SUPER_ADMIN_EMAILS ?? "")
+    (o?.ROLES_SUPER_ADMIN_EMAILS ?? "")
       .split(",")
       .map((email) => email.trim())
       .filter(Boolean),

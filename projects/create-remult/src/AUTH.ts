@@ -53,7 +53,7 @@ export const Auths: Record<"better-auth" | "none", AuthInfo | null> = {
         serverArguments: [
           `modules: [
   auth({
-    SUPER_ADMIN_EMAILS: ${sveltekit ? "env.SUPER_ADMIN_EMAILS" : 'process.env["SUPER_ADMIN_EMAILS"]'},
+    ROLES_SUPER_ADMIN_EMAILS: ${sveltekit ? "env.ROLES_SUPER_ADMIN_EMAILS" : 'process.env["ROLES_SUPER_ADMIN_EMAILS"]'},
   }),
 ]`,
         ],
@@ -80,7 +80,7 @@ export const Auths: Record<"better-auth" | "none", AuthInfo | null> = {
       },
       { key: "GITHUB_CLIENT_SECRET", optional: true },
       {
-        key: "SUPER_ADMIN_EMAILS",
+        key: "ROLES_SUPER_ADMIN_EMAILS",
         comment: "List of emails that get all roles. (comma separated)",
         optional: true,
       },
