@@ -7,6 +7,7 @@ export const nextJs: Framework = {
   name: "nextjs",
   display: "Next.js",
   url: "https://nextjs.org/",
+  devUrl: "http://localhost:3000",
 
   envFile: ".env.local",
   serverInfo: {

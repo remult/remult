@@ -1,4 +1,4 @@
-import { envVariable } from "./FRAMEWORKS.js";
+import { envVariable, Framework } from "./FRAMEWORKS.js";
 import { ComponentInfo } from "./utils/prepareInfoReadmeAndHomepage.js";
 import { Import } from "./utils/writeImports.js";
 
@@ -15,7 +15,7 @@ export type AuthInfo = {
     serverArguments: string[];
   };
 
-  envVariables?: envVariable[];
+  envVariables?: (framework: Framework) => envVariable[];
 };
 
 export const Auths: Record<"better-auth" | "none", AuthInfo | null> = {
@@ -54,12 +54,17 @@ export const Auths: Record<"better-auth" | "none", AuthInfo | null> = {
       ],
     },
 
-    envVariables: [
+    envVariables: (framework) => [
       {
         key: `BETTER_AUTH_SECRET`,
         value: generateSecret(),
         comment:
           "Secret key for authentication. (You can use Online UUID generator: https://www.uuidgenerator.net)",
+      },
+      {
+        key: "ORIGIN",
+        value: framework.devUrl,
+        comment: "Public URL of your app, used as better-auth base URL.",
       },
       {
         key: "GITHUB_CLIENT_ID",
