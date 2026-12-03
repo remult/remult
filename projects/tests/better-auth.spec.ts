@@ -96,6 +96,17 @@ describe('better-auth generated schema', () => {
     expect(code).toContain('birthday = new Date()')
   })
 
+  test('secrets stay out of the api', async () => {
+    const { Session, Account } = await generateEntities(false)
+    const remult = new Remult(new InMemoryDataProvider())
+    const inApi = (entity: ClassType<unknown>, field: string) =>
+      remult.repo(entity).metadata.fields.find(field).includedInApi()
+    expect(inApi(Session, 'token')).toBe(false)
+    for (const field of ['password', 'accessToken', 'refreshToken', 'idToken'])
+      expect(inApi(Account, field)).toBe(false)
+    expect(inApi(Account, 'providerId')).toBe(true)
+  })
+
   test('unsupported fields throw', async () => {
     await expect(
       schemaFor({

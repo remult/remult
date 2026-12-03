@@ -2,6 +2,14 @@ import type { BetterAuthDBSchema, DBFieldAttribute } from 'better-auth/db'
 import { RemultBetterAuthError } from './error.js'
 
 const REGEX_BLOCK_COMMENT = /\/\*.*\*\//
+// never sent over the remult api, not even to an admin
+const SECRET_FIELDS = [
+  'token',
+  'password',
+  'accessToken',
+  'refreshToken',
+  'idToken',
+]
 
 export const ROLES_AUTH_FILE = 'Roles_Auth.ts'
 export const ROLES_AUTH_CODE = `// Following remult module convention.
@@ -172,7 +180,10 @@ function fieldProps({
     defaultValue: defaultValueProp(defaultValue),
     validate: validators({ type, unique, fieldName }),
     allowApiUpdate: allowApiUpdate({ type, fieldName }),
-    includeInApi: fieldName.includes('email') ? false : undefined,
+    includeInApi:
+      fieldName.includes('email') || SECRET_FIELDS.includes(fieldName)
+        ? false
+        : undefined,
   })
     .filter(([, v]) => v !== undefined)
     .map(([k, v]) => `${k}: ${v}`)
