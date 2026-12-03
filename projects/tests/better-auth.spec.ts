@@ -4,6 +4,8 @@ import path from 'node:path'
 import type { BetterAuthOptions } from 'better-auth'
 import { afterAll, beforeAll, describe, expect, test } from 'vitest'
 import {
+  Entity,
+  Fields,
   InMemoryDataProvider,
   Remult,
   SqlDatabase,
@@ -112,6 +114,11 @@ describe('better-auth generated schema', () => {
         },
       }),
     ).rejects.toThrow('references a non-id field')
+    await expect(
+      schemaFor({
+        user: { additionalFields: { x: {} as { type: 'string' } } },
+      }),
+    ).rejects.toThrow('Field without "fieldName" or "type"')
   })
 })
 
@@ -148,6 +155,26 @@ describe('better-auth adapter errors', () => {
       'db down',
     )
     expect(calls).toBe(2)
+  })
+
+  test('delete rethrows anything but a missing row', async () => {
+    @Entity('user', {
+      deleting: () => {
+        throw new Error('delete refused')
+      },
+    })
+    class User {
+      @Fields.string()
+      id = ''
+    }
+    const dataProvider = new InMemoryDataProvider()
+    await new Remult(dataProvider).repo(User).insert({ id: 'u1' })
+    const adapter = remultAdapter({ authEntities: { User }, dataProvider })(
+      OPTIONS,
+    )
+    await expect(
+      adapter.delete({ model: 'user', where: [{ field: 'id', value: 'u1' }] }),
+    ).rejects.toThrow('delete refused')
   })
 })
 
