@@ -4,6 +4,5 @@ export {
   Session,
   Account,
   Verification,
-  Roles_Auth,
 } from "./authEntities.js";
-export { Roles } from "./Roles.js";
+export { Roles_Auth } from "./Roles_Auth.js";

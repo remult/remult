@@ -37,6 +37,7 @@
   },
   "private": true,
   "devDependencies": {
+    "@better-auth/core": "^1.7.29",
     "@cloudflare/workers-types": "^4.20250613.0",
     "@duckdb/node-api": "^1.3.2-alpha.26",
     "@fastify/express": "^2.0.1",

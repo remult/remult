@@ -64,8 +64,7 @@ describe("api file variations", async () => {
         }),
         modules: [
           auth({
-            // Add some roles to some users with env variable.
-            // SUPER_ADMIN_EMAILS
+            ROLES_SUPER_ADMIN_EMAILS: process.env["ROLES_SUPER_ADMIN_EMAILS"],
           }),
         ],
       });"
@@ -88,6 +87,7 @@ describe("api file variations", async () => {
       import { MSSQL_SERVER, MSSQL_DATABASE, MSSQL_USER, MSSQL_PASSWORD, MSSQL_INSTANCE } from "$env/static/private";
       import { building } from "$app/environment";
       import { auth } from "../modules/auth/server/index";
+      import { env } from "$env/dynamic/private";
         
       export const api = remultApi({
         dataProvider: building ? undefined : createKnexDataProvider({
@@ -106,8 +106,7 @@ describe("api file variations", async () => {
         }),
         modules: [
           auth({
-            // Add some roles to some users with env variable.
-            // SUPER_ADMIN_EMAILS
+            ROLES_SUPER_ADMIN_EMAILS: env.ROLES_SUPER_ADMIN_EMAILS,
           }),
         ],
       });"
@@ -131,6 +130,7 @@ describe("api file variations", async () => {
       import { building } from "$app/environment";
       import { MongoDataProvider } from "remult/remult-mongo";
       import { auth } from "../modules/auth/server/index";
+      import { env } from "$env/dynamic/private";
         
       export const api = remultApi({
         dataProvider: building ? undefined : async () => {
@@ -140,8 +140,7 @@ describe("api file variations", async () => {
         },
         modules: [
           auth({
-            // Add some roles to some users with env variable.
-            // SUPER_ADMIN_EMAILS
+            ROLES_SUPER_ADMIN_EMAILS: env.ROLES_SUPER_ADMIN_EMAILS,
           }),
         ],
       });"
@@ -163,8 +162,7 @@ describe("api file variations", async () => {
       export const api = remultApi({
         modules: [
           auth({
-            // Add some roles to some users with env variable.
-            // SUPER_ADMIN_EMAILS
+            ROLES_SUPER_ADMIN_EMAILS: process.env["ROLES_SUPER_ADMIN_EMAILS"],
           }),
         ],
       });"
@@ -454,8 +452,7 @@ import { Roles } from "./Roles.js";`),
         entities: [Task],
         modules: [
           auth({
-            // Add some roles to some users with env variable.
-            // SUPER_ADMIN_EMAILS
+            ROLES_SUPER_ADMIN_EMAILS: process.env["ROLES_SUPER_ADMIN_EMAILS"],
           }),
         ],
       });

@@ -391,7 +391,7 @@ async function init() {
   const envFile = fw.envFile || ".env";
 
   if (authInfo) {
-    authInfo.envVariables?.forEach((env) => {
+    authInfo.envVariables?.(fw).forEach((env) => {
       envVariables.push(env);
     });
   }

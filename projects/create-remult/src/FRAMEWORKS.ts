@@ -16,6 +16,7 @@ export type Framework = {
   name: string;
   display: string;
   url: string;
+  devUrl: string;
   color?: ColorFunc;
   serverInfo?: ServerInfo;
   distLocation?: (name: string) => string;

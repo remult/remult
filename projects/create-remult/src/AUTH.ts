@@ -1,4 +1,4 @@
-import { envVariable } from "./FRAMEWORKS.js";
+import { envVariable, Framework, ServerInfo } from "./FRAMEWORKS.js";
 import { ComponentInfo } from "./utils/prepareInfoReadmeAndHomepage.js";
 import { Import } from "./utils/writeImports.js";
 
@@ -10,12 +10,12 @@ export type AuthInfo = {
   devDependencies?: (server: string) => Record<string, string>;
   dependencies?: (server: string) => Record<string, string>;
 
-  apiFiles?: {
+  apiFiles?: (server: ServerInfo) => {
     imports: Import[];
     serverArguments: string[];
   };
 
-  envVariables?: envVariable[];
+  envVariables?: (framework: Framework) => envVariable[];
 };
 
 export const Auths: Record<"better-auth" | "none", AuthInfo | null> = {
@@ -33,37 +33,44 @@ export const Auths: Record<"better-auth" | "none", AuthInfo | null> = {
       "auth:generate":
         "pnpx @better-auth/cli@latest generate --config ./src/modules/auth/server/auth.ts --output ./src/modules/auth/authEntities.ts -y",
     },
-    devDependencies: () => {
-      const d: Record<string, string> = {
-        "@nerdfolio/remult-better-auth": "0.4.3",
-        "better-auth": "1.6.9",
-      };
-      return d;
-    },
+    devDependencies: () => ({
+      "better-auth": "1.7.29",
+    }),
 
-    apiFiles: {
-      imports: [
-        {
-          from: "../modules/auth/server/index.js",
-          imports: ["auth"],
-        },
-      ],
-      serverArguments: [
-        `modules: [
+    apiFiles: (server) => {
+      // sveltekit: dynamic env, so the list is read at runtime and not baked at build
+      const sveltekit = server.name === "sveltekit";
+      return {
+        imports: [
+          {
+            from: "../modules/auth/server/index.js",
+            imports: ["auth"],
+          },
+          ...(sveltekit
+            ? [{ from: "$env/dynamic/private", imports: ["env"] }]
+            : []),
+        ],
+        serverArguments: [
+          `modules: [
   auth({
-    // Add some roles to some users with env variable.
-    // SUPER_ADMIN_EMAILS
+    ROLES_SUPER_ADMIN_EMAILS: ${sveltekit ? "env.ROLES_SUPER_ADMIN_EMAILS" : 'process.env["ROLES_SUPER_ADMIN_EMAILS"]'},
   }),
 ]`,
-      ],
+        ],
+      };
     },
 
-    envVariables: [
+    envVariables: (framework) => [
       {
         key: `BETTER_AUTH_SECRET`,
         value: generateSecret(),
         comment:
           "Secret key for authentication. (You can use Online UUID generator: https://www.uuidgenerator.net)",
+      },
+      {
+        key: "ORIGIN",
+        value: framework.devUrl,
+        comment: "Public URL of your app, used as better-auth base URL.",
       },
       {
         key: "GITHUB_CLIENT_ID",
@@ -73,9 +80,8 @@ export const Auths: Record<"better-auth" | "none", AuthInfo | null> = {
       },
       { key: "GITHUB_CLIENT_SECRET", optional: true },
       {
-        key: "SUPER_ADMIN_EMAILS",
-        comment:
-          "List of emails that will be given all roles. (comma separated)",
+        key: "ROLES_SUPER_ADMIN_EMAILS",
+        comment: "List of emails that get all roles. (comma separated)",
         optional: true,
       },
     ],

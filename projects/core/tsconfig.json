@@ -11,6 +11,16 @@
     "moduleResolution": "node",
     "target": "es5",
     "skipLibCheck": true,
-    "lib": ["es2018", "dom"]
+    "lib": ["es2018", "dom"],
+    // better-auth's optional peers clash with this repo's, so dev uses its core
+    "paths": {
+      "better-auth": ["../../node_modules/@better-auth/core/dist/index.d.mts"],
+      "better-auth/adapters": [
+        "../../node_modules/@better-auth/core/dist/db/adapter/index.d.mts"
+      ],
+      "better-auth/db": [
+        "../../node_modules/@better-auth/core/dist/db/index.d.mts"
+      ]
+    }
   }
 }

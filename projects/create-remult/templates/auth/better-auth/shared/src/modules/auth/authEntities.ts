@@ -1,14 +1,10 @@
 import { Allow, Entity, Fields, Relations, Validators } from "remult";
-
-// Following remult module convention.
-export const Roles_Auth = {
-  Auth_Admin: "Auth.Admin",
-} as const;
+import { Roles_Auth } from "./Roles_Auth.js";
 
 @Entity<User>("users", {
-  // Admin can do anything
+  // admin can do anything
   allowApiCrud: Roles_Auth.Auth_Admin,
-  // Any one authenticated can read
+  // signed in users read id, name and image
   allowApiRead: Allow.authenticated,
 })
 export class User {
@@ -19,7 +15,7 @@ export class User {
     validate: Validators.unique(),
     allowApiUpdate: false,
   })
-  id!: string;
+  id = "";
 
   @Fields.string({ required: true })
   name = "";
@@ -45,18 +41,26 @@ export class User {
     required: true,
     defaultValue: () => new Date(),
     allowApiUpdate: false,
+    includeInApi: Roles_Auth.Auth_Admin,
   })
-  createdAt!: Date;
+  createdAt = new Date();
 
   @Fields.updatedAt({
     required: true,
     defaultValue: () => new Date(),
     allowApiUpdate: false,
+    includeInApi: Roles_Auth.Auth_Admin,
   })
-  updatedAt!: Date;
+  updatedAt = new Date();
 
-  @Fields.json()
-  roles: string[] = [];
+  @Fields.json({ includeInApi: Roles_Auth.Auth_Admin })
+  permissions: string[] = [];
+
+  @Fields.boolean({
+    defaultValue: () => false,
+    includeInApi: Roles_Auth.Auth_Admin,
+  })
+  isDisabled = false;
 }
 
 @Entity<Session>("sessions", { allowApiCrud: Roles_Auth.Auth_Admin })
@@ -68,19 +72,28 @@ export class Session {
     validate: Validators.unique(),
     allowApiUpdate: false,
   })
-  id!: string;
+  id = "";
 
   @Fields.date({ required: true })
   expiresAt = new Date();
 
-  @Fields.string({ required: true, validate: Validators.unique() })
+  @Fields.string({
+    required: true,
+    validate: Validators.unique(),
+    allowApiUpdate: false,
+    includeInApi: false,
+  })
   token = "";
 
-  @Fields.createdAt({ required: true, allowApiUpdate: false })
-  createdAt!: Date;
+  @Fields.createdAt({
+    required: true,
+    defaultValue: () => new Date(),
+    allowApiUpdate: false,
+  })
+  createdAt = new Date();
 
   @Fields.updatedAt({ required: true, allowApiUpdate: false })
-  updatedAt!: Date;
+  updatedAt = new Date();
 
   @Fields.string({ required: false })
   ipAddress = "";
@@ -91,7 +104,7 @@ export class Session {
   @Fields.string({ required: true })
   userId = "";
   @Relations.toOne<Session, User>(() => User, "userId")
-  user!: User;
+  user?: User;
 }
 
 @Entity<Account>("accounts", { allowApiCrud: Roles_Auth.Auth_Admin })
@@ -103,26 +116,34 @@ export class Account {
     validate: Validators.unique(),
     allowApiUpdate: false,
   })
-  id!: string;
+  id = "";
 
-  @Fields.string({ required: true })
+  @Fields.string({ required: true, allowApiUpdate: false })
   accountId = "";
 
-  @Fields.string({ required: true })
+  @Fields.string({ required: true, allowApiUpdate: false })
   providerId = "";
 
   @Fields.string({ required: true })
   userId = "";
   @Relations.toOne<Account, User>(() => User, "userId")
-  user!: User;
+  user?: User;
 
-  @Fields.string({ required: false })
+  @Fields.string({
+    required: false,
+    allowApiUpdate: false,
+    includeInApi: false,
+  })
   accessToken = "";
 
-  @Fields.string({ required: false })
+  @Fields.string({
+    required: false,
+    allowApiUpdate: false,
+    includeInApi: false,
+  })
   refreshToken = "";
 
-  @Fields.string({ required: false })
+  @Fields.string({ required: false, includeInApi: false })
   idToken = "";
 
   @Fields.date({ required: false })
@@ -134,14 +155,22 @@ export class Account {
   @Fields.string({ required: false })
   scope = "";
 
-  @Fields.string({ required: false })
+  @Fields.string({
+    required: false,
+    allowApiUpdate: false,
+    includeInApi: false,
+  })
   password = "";
 
-  @Fields.createdAt({ required: true, allowApiUpdate: false })
-  createdAt!: Date;
+  @Fields.createdAt({
+    required: true,
+    defaultValue: () => new Date(),
+    allowApiUpdate: false,
+  })
+  createdAt = new Date();
 
   @Fields.updatedAt({ required: true, allowApiUpdate: false })
-  updatedAt!: Date;
+  updatedAt = new Date();
 }
 
 @Entity<Verification>("verifications", { allowApiCrud: Roles_Auth.Auth_Admin })
@@ -153,7 +182,7 @@ export class Verification {
     validate: Validators.unique(),
     allowApiUpdate: false,
   })
-  id!: string;
+  id = "";
 
   @Fields.string({ required: true })
   identifier = "";
@@ -165,24 +194,18 @@ export class Verification {
   expiresAt = new Date();
 
   @Fields.createdAt({
-    required: false,
+    required: true,
     defaultValue: () => new Date(),
     allowApiUpdate: false,
   })
-  createdAt!: Date;
+  createdAt = new Date();
 
   @Fields.updatedAt({
-    required: false,
+    required: true,
     defaultValue: () => new Date(),
     allowApiUpdate: false,
   })
-  updatedAt!: Date;
+  updatedAt = new Date();
 }
 
-// Nice to have and use it directly in the auth.ts file.
-export const authEntities = {
-  User,
-  Session,
-  Account,
-  Verification,
-};
+export const authEntities = { User, Session, Account, Verification };
