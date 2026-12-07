@@ -80,7 +80,8 @@ describe('better-auth generated schema', () => {
           age: { type: 'number', defaultValue: 18 },
           scores: { type: 'number[]' },
           tags: { type: 'string[]' },
-          birthday: { type: 'date' },
+          birthday: { type: 'date', required: true },
+          lastSeen: { type: 'date', required: false },
           manager: {
             type: 'string',
             references: { model: 'user', field: 'id' },
@@ -95,6 +96,8 @@ describe('better-auth generated schema', () => {
       'scores: number[] = []',
       'tags: string[] = []',
       'birthday = new Date()',
+      '@Fields.date({ required: false, allowNull: true,',
+      'lastSeen?: Date',
       'managerRef?: User',
     ])
       expect(code).toContain(expected)

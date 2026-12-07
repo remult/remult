@@ -150,11 +150,11 @@ export class Account {
   })
   idToken = "";
 
-  @Fields.date({ required: false })
-  accessTokenExpiresAt = new Date();
+  @Fields.date({ required: false, allowNull: true })
+  accessTokenExpiresAt?: Date;
 
-  @Fields.date({ required: false })
-  refreshTokenExpiresAt = new Date();
+  @Fields.date({ required: false, allowNull: true })
+  refreshTokenExpiresAt?: Date;
 
   @Fields.string({ required: false })
   scope = "";

@@ -123,12 +123,16 @@ function field(
       ? key
       : typeDef[0]
 
+  // a default date on an optional field would read as an expiry (accessTokenExpiresAt)
+  const nullDate = type === 'date' && !required
+
   const validate = [
     unique && 'Validators.unique()',
     key === 'email' && 'Validators.email()',
   ].filter(Boolean)
   const props = Object.entries({
     required,
+    allowNull: nullDate || undefined,
     defaultValue: defaultValue(attr.defaultValue),
     validate: validate.length > 1 ? `[${validate.join(', ')}]` : validate[0],
     allowApiUpdate: READ_ONLY.includes(key) ? false : undefined,
@@ -141,7 +145,7 @@ function field(
   })
     .filter(([, v]) => v !== undefined)
     .map(([k, v]) => `${k}: ${v}`)
-  const code = `@Fields.${decorator}(${props.length ? `{ ${props.join(', ')} }` : ''})\n${fieldName}${typeDef[1]}`
+  const code = `@Fields.${decorator}(${props.length ? `{ ${props.join(', ')} }` : ''})\n${fieldName}${nullDate ? '?: Date' : typeDef[1]}`
   if (!references) return code
 
   if (references.field !== 'id')

@@ -31,9 +31,9 @@ export const Auths: Record<"better-auth" | "none", AuthInfo | null> = {
 
     scripts: {
       "auth:generate":
-        "pnpx @better-auth/cli@latest generate --config ./src/modules/auth/server/auth.ts --output ./src/modules/auth/authEntities.ts -y",
+        "npx -y @better-auth/cli@latest generate --config ./src/modules/auth/server/auth.ts --output ./src/modules/auth/authEntities.ts -y",
     },
-    devDependencies: () => ({
+    dependencies: () => ({
       "better-auth": "1.7.29",
     }),
 
@@ -72,13 +72,6 @@ export const Auths: Record<"better-auth" | "none", AuthInfo | null> = {
         value: framework.devUrl,
         comment: "Public URL of your app, used as better-auth base URL.",
       },
-      {
-        key: "GITHUB_CLIENT_ID",
-        comment:
-          "Github OAuth App ID & Secret see https://www.better-auth.com/docs/authentication/github",
-        optional: true,
-      },
-      { key: "GITHUB_CLIENT_SECRET", optional: true },
       {
         key: "ROLES_SUPER_ADMIN_EMAILS",
         comment: "List of emails that get all roles. (comma separated)",
