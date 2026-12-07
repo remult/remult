@@ -37,6 +37,7 @@ All notable changes to this project will be documented in this file.
 ### Fixed
 
 - An instance `@BackendMethod` takes no fields from the client when the entity refuses the API update, so it runs on the stored row ([#1112](https://github.com/remult/remult/pull/1112) by @AndrewSouthpaw).
+- An instance `@BackendMethod` calls a function `apiPrefilter` when it loads its row, so it can't run on a row the REST API hides. A hidden row answers 404 ([#1115](https://github.com/remult/remult/pull/1115) by @AndrewSouthpaw).
 - `repo.metadata.apiInsertAllowed()` follows `allowApiInsert` (it checked `allowApiUpdate`) ([#1101](https://github.com/remult/remult/pull/1101) by @jycouet).
 - Admin no longer hides fields whose `allowApiUpdate` rule needs the row, they show read only ([#1102](https://github.com/remult/remult/pull/1102) by @jycouet).
 - In memory and JSON, `$contains`, `$notContains`, `$startsWith` and `$endsWith` treat `''` as a value. `{ $notContains: 'milk' }` now returns the empty-string row, as SQL does. NULL still does not match ([#1091](https://github.com/remult/remult/issues/1091), [#1092](https://github.com/remult/remult/pull/1092) by @EnesSoydan).

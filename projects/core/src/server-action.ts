@@ -408,17 +408,28 @@ export function BackendMethod<type = unknown>(
                       ) as rowHelperImplementation<any>
                       await rowHelper._updateEntityBasedOnApi(rowInfo.data)
                     } else {
+                      const apiPrefilter = repo.metadata.options.apiPrefilter
                       let rows = await repo.find({
                         where: {
                           ...repo.metadata.idMetadata.getIdFilter(rowInfo.id),
-                          $and: [repo.metadata.options.apiPrefilter ?? {}],
+                          $and: [
+                            (typeof apiPrefilter === 'function'
+                              ? await apiPrefilter()
+                              : apiPrefilter) ?? {},
+                          ],
                         },
                       })
-                      // The client sent a stale row id, so this is a 400 even when
+                      // A row the apiPrefilter hides is a 404, as in the REST API.
+                      if (rows.length == 0)
+                        throw {
+                          message: 'Not found',
+                          httpStatusCode: 404,
+                        } satisfies ErrorInfo
+                      // The client's id matches several rows, so this is a 400 even when
                       // defaultErrorStatus is 500.
                       if (rows.length != 1)
                         throw {
-                          message: 'not found or too many matches',
+                          message: 'too many matches',
                           httpStatusCode: 400,
                         } satisfies ErrorInfo
                       y = rows[0]
