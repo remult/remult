@@ -42,6 +42,7 @@ export type {
   RelationOptions,
   ObjectMembersOnly,
   MembersToInclude,
+  ToMany,
   Loaded,
   RemultTypeConfig,
   RepositoryRelations,

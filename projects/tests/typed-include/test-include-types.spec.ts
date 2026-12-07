@@ -7,6 +7,7 @@ import {
   Remult,
   type Loaded,
   type MembersToInclude,
+  type ToMany,
   type ClassType,
   type LiveQuery,
   type QueryResult,
@@ -194,6 +195,13 @@ describe('test include types', () => {
     expect(orders[1].customer).toBeUndefined()
     expect(orders[1].branchId).toBe(2)
     expect(orders[1].customerId).toBe(7)
+  })
+  it('an included to-many is a ToMany', async () => {
+    const category = await remult
+      .repo(Category)
+      .findOne({ include: { tasks: true } })
+    expectTypeOf(category!.tasks).toEqualTypeOf<ToMany<Loaded<Task, {}>>>()
+    expectTypeOf(category!.tasks).toExtend<Task[]>()
   })
   it('nested include is loaded', async () => {
     const task = await remult

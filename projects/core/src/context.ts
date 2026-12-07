@@ -322,6 +322,8 @@ export class Remult {
   clearAllCache(): any {
     this.repCache.clear()
   }
+  /** Wraps every to-many Remult loads, so an app can give its relations lookups. */
+  static loadedToMany?: (rows: any[]) => any[]
   /** A helper callback that is called whenever an entity is created. */
   static entityRefInit?: (ref: EntityRef<any>, row: any) => void
   /**
