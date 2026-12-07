@@ -9,6 +9,9 @@ export class SubscribableImp implements Subscribable {
     if (this._subscribers) this._subscribers.forEach((x) => x.reportObserved())
   }
   private _subscribers?: RefSubscriberBase[]
+  get hasSubscribers() {
+    return !!this._subscribers?.length
+  }
   subscribe(
     listener:
       | (() => void)

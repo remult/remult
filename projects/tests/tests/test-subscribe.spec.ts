@@ -5,6 +5,7 @@ import {
   expect,
   it,
   onTestFailed,
+  vi,
 } from 'vitest'
 import { InMemoryDataProvider } from '../../core/'
 import { Entity, EntityBase, Field, Fields, Relations } from '../../core'
@@ -185,6 +186,20 @@ describe('field subscribers', () => {
     row.title = 'b'
 
     expect(changes.count).toBe(1)
+  })
+
+  it('does not serialize an equal-looking date when nothing subscribes', () => {
+    const remult = new Remult(new InMemoryDataProvider())
+    const row = remult
+      .repo(entityWithDate)
+      .create({ when: new Date('2024-01-01T00:00:00Z') })
+    row.$.when.subscribe(() => {})()
+    const stringify = vi.spyOn(JSON, 'stringify')
+
+    row.when = new Date('2024-01-01T00:00:00Z')
+
+    expect(stringify).not.toHaveBeenCalled()
+    stringify.mockRestore()
   })
 
   it('keeps an unloaded to-many relation out of Object.keys', async () => {

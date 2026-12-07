@@ -1725,7 +1725,13 @@ abstract class rowHelperBase<T> {
               return val
             },
             set: (value) => {
-              if (isSameFieldValue(col, val, value)) return
+              if (Object.is(val, value)) return
+              if (
+                (safeSubscribers.hasSubscribers ||
+                  refImpl._subscribers!.hasSubscribers) &&
+                isSameValueObject(col, val, value)
+              )
+                return
               val = value
               safeSubscribers.reportChanged()
               refImpl._subscribers!.reportChanged()
@@ -2752,17 +2758,16 @@ export const LabelTransformer: {
   remultStatic.labelTransformer ||
   (remultStatic.labelTransformer = tempLabelTransformer)
 
-// A write of the same value, or of an equal value object such as a Date, notifies no subscriber
-// and keeps the old instance. Equal means the same JSON, as valueChanged() compares.
-const isSameFieldValue = (col: FieldMetadata, a: unknown, b: unknown) =>
-  Object.is(a, b) ||
-  (!getRelationFieldInfo(col) &&
-    typeof a === 'object' &&
-    a !== null &&
-    typeof b === 'object' &&
-    b !== null &&
-    JSON.stringify(col.valueConverter.toJson(a)) ===
-      JSON.stringify(col.valueConverter.toJson(b)))
+// An equal value object such as a Date notifies no subscriber and keeps the old instance.
+// Equal means the same JSON, as valueChanged() compares, so callers check for a subscriber first.
+const isSameValueObject = (col: FieldMetadata, a: unknown, b: unknown) =>
+  !getRelationFieldInfo(col) &&
+  typeof a === 'object' &&
+  a !== null &&
+  typeof b === 'object' &&
+  b !== null &&
+  JSON.stringify(col.valueConverter.toJson(a)) ===
+    JSON.stringify(col.valueConverter.toJson(b))
 
 const batchRefChanges = (changes: () => void) =>
   Remult.batchRefChanges ? Remult.batchRefChanges(changes) : changes()
