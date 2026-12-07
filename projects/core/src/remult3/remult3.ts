@@ -1054,8 +1054,22 @@ export interface FindOptions<entityType> extends FindOptionsBase<entityType> {
  * @example
  * await repo(Products).find({ orderBy: { price: "desc", name: "asc" }})
  */
+/** Prisma's orderBy: a to-one relation takes the related entity's order, e.g. `{ customer: { name: 'asc' } }`, which orders like a left join. A to-many orders by `{ _count: 'asc' }`, and any other field takes `{ sort: 'asc', nulls: 'first' }`. */
 export declare type EntityOrderBy<entityType> = {
-  [Properties in keyof Partial<MembersOnly<entityType>>]?: 'asc' | 'desc'
+  [Properties in keyof Partial<MembersOnly<entityType>>]?:
+    | 'asc'
+    | 'desc'
+    | (NonNullable<MembersOnly<entityType>[Properties]> extends Array<any>
+        ? { _count: 'asc' | 'desc' }
+        : NonNullable<MembersOnly<entityType>[Properties]> extends Date
+          ? SortOrderInput
+          : NonNullable<MembersOnly<entityType>[Properties]> extends object
+            ? EntityOrderBy<NonNullable<MembersOnly<entityType>[Properties]>>
+            : SortOrderInput)
+}
+export declare type SortOrderInput = {
+  sort: 'asc' | 'desc'
+  nulls?: 'first' | 'last'
 }
 
 /**

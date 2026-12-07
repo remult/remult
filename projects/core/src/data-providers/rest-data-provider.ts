@@ -274,9 +274,13 @@ export class RestEntityDataProvider
               sort += ','
               order += ','
             }
-            sort += c.field.key
-            order += c.isDescending ? 'desc' : 'asc'
-            if (c.isDescending) hasDescending = true
+            sort +=
+              [...(c.path ?? []), c.field].map((f) => f.key).join('.') +
+              (c.count ? '._count' : '')
+            order +=
+              (c.isDescending ? 'desc' : 'asc') +
+              (c.nulls ? ' nulls ' + c.nulls : '')
+            if (c.isDescending || c.nulls) hasDescending = true
           })
           if (sort) url.add('_sort', sort)
           if (hasDescending) url.add('_order', order)

@@ -326,8 +326,10 @@ export class RepositoryImplementation<entityType>
   async __buildGroupByOptions(
     options: GroupByOptions<entityType, any, any, any, any, any, any>,
   ) {
+    // A groupBy orderBy holds aggregates such as { distinctCount: 'desc' }, which a row Sort can't read.
     let findOptions = await this._buildEntityDataProviderFindOptions({
       ...options,
+      orderBy: undefined,
     })
 
     const getField = (key: keyof entityType) => {
