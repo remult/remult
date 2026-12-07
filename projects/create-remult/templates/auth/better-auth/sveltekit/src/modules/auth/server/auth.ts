@@ -9,7 +9,6 @@ export const auth = betterAuth({
   database: remultAdapter({
     // `npm run auth:generate` regenerates ../authEntities.ts from this config (check diffs in GIT).
     authEntities,
-    usePlural: true,
   }),
 
   user: {

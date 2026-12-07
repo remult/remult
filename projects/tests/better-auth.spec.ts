@@ -17,6 +17,7 @@ import {
   NodeSqliteDataProvider,
   type NodeSqliteDatabase,
 } from '../core/remult-node-sqlite.js'
+import { createPostgresConnection } from '../core/postgres'
 import { JsonFileDataProvider } from '../core/server'
 
 const require = createRequire(import.meta.url)
@@ -35,10 +36,10 @@ const OPTIONS = {
 const tmpDir = path.resolve('./tmp/better-auth-spec')
 const schemaFile = path.join(tmpDir, 'auth-schema.ts')
 
-async function generateEntities(usePlural: boolean) {
-  const adapter = remultAdapter({ authEntities: {}, usePlural })(OPTIONS)
+async function generateEntities(singular: boolean) {
+  const adapter = remultAdapter({ authEntities: {}, singular })(OPTIONS)
   const { code } = await adapter.createSchema!(OPTIONS, schemaFile)
-  const file = path.join(tmpDir, `entities${usePlural ? '-plural' : ''}.ts`)
+  const file = path.join(tmpDir, `entities${singular ? '-singular' : ''}.ts`)
   const corePath = path.resolve('./projects/core/index.ts')
   writeFileSync(file, code.replace(REGEX_REMULT_IMPORT, `from '${corePath}'`))
   const mod = await import(file)
@@ -53,7 +54,7 @@ describe('better-auth generated schema', () => {
     const { code } = await remultAdapter({ authEntities: {} })(OPTIONS)
       .createSchema!(OPTIONS, schemaFile)
     expect(code).toContain(
-      '@Relations.toOne<Session, User>(() => User, "userId")',
+      "@Relations.toOne<Session, User>(() => User, 'userId')",
     )
     expect(code).toContain(
       'export const authEntities = { User, Session, Account, Verification }',
@@ -91,8 +92,9 @@ describe('better-auth generated schema', () => {
     expect(code).toContain('@Fields.autoIncrement(')
     expect(code).toContain('@Fields.integer(')
     expect(code).toContain('defaultValue: () => 18')
-    expect(code).toContain('scores : number[] = []')
-    expect(code).toContain('tags : string[] = []')
+    expect(code).toContain('age = 0')
+    expect(code).toContain('scores: number[] = []')
+    expect(code).toContain('tags: string[] = []')
     expect(code).toContain('birthday = new Date()')
   })
 
@@ -124,7 +126,7 @@ describe('better-auth generated schema', () => {
       schemaFor({
         user: { additionalFields: { x: { type: 'nope' as 'string' } } },
       }),
-    ).rejects.toThrow('Unimplemented field type')
+    ).rejects.toThrow('unsupported type "nope" on User.x')
     await expect(
       schemaFor({
         user: {
@@ -136,12 +138,21 @@ describe('better-auth generated schema', () => {
           },
         },
       }),
-    ).rejects.toThrow('references a non-id field')
-    await expect(
-      schemaFor({
-        user: { additionalFields: { x: {} as { type: 'string' } } },
-      }),
-    ).rejects.toThrow('Field without "fieldName" or "type"')
+    ).rejects.toThrow('only id is supported')
+  })
+
+  test('a reference not ending in Id gets a Ref relation', async () => {
+    const code = await schemaFor({
+      user: {
+        additionalFields: {
+          manager: {
+            type: 'string',
+            references: { model: 'user', field: 'id' },
+          },
+        },
+      },
+    })
+    expect(code).toContain('managerRef?: User')
   })
 })
 
@@ -158,7 +169,7 @@ describe('better-auth adapter errors', () => {
     })(OPTIONS)
     await expect(
       adapter.findOne({ model: 'user', where: [{ field: 'id', value: '1' }] }),
-    ).rejects.toThrow('not found')
+    ).rejects.toThrow('"users" is not in authEntities')
   })
 
   test('a failing data provider is retried', async () => {
@@ -180,8 +191,8 @@ describe('better-auth adapter errors', () => {
     expect(calls).toBe(2)
   })
 
-  test('delete rethrows anything but a missing row', async () => {
-    @Entity('user', {
+  test('delete rethrows entity errors', async () => {
+    @Entity('users', {
       deleting: () => {
         throw new Error('delete refused')
       },
@@ -215,16 +226,28 @@ describe.skipIf(!supportsNodeSqlite)('better-auth node:sqlite', () =>
     )
   }),
 )
-describe('better-auth memory usePlural', () =>
+describe('better-auth memory singular', () =>
   suite(true, () => new InMemoryDataProvider()))
+describe.skipIf(!process.env.DATABASE_URL)('better-auth postgres', () =>
+  suite(false, async () => {
+    const db = await createPostgresConnection()
+    await db.execute(
+      'drop table if exists users, sessions, accounts, verifications cascade',
+    )
+    return db
+  }),
+)
 
-function suite(usePlural: boolean, createDataProvider: () => DataProvider) {
+function suite(
+  singular: boolean,
+  createDataProvider: () => DataProvider | Promise<DataProvider>,
+) {
   let adapter: ReturnType<ReturnType<typeof remultAdapter>>
 
   beforeAll(async () => {
-    const authEntities = await generateEntities(usePlural)
-    const dataProvider = createDataProvider()
-    adapter = remultAdapter({ authEntities, usePlural, dataProvider })(OPTIONS)
+    const authEntities = await generateEntities(singular)
+    const dataProvider = await createDataProvider()
+    adapter = remultAdapter({ authEntities, singular, dataProvider })(OPTIONS)
     const remult = new Remult(dataProvider)
     await dataProvider.ensureSchema?.(
       Object.values(authEntities).map((e) => remult.repo(e).metadata),
@@ -371,15 +394,22 @@ function suite(usePlural: boolean, createDataProvider: () => DataProvider) {
         { field: 'email', value: 'user3@test.com', connector: 'OR' },
       ]),
     ).toBe(2)
-    await expect(
-      count([
+    expect(
+      await count([
+        { field: 'name', operator: 'gte', value: 'user 3' },
         { field: 'email', value: 'user1@test.com', connector: 'OR' },
-        { field: 'email', value: 'user3@test.com', connector: 'AND' },
+        { field: 'email', value: 'user3@test.com', connector: 'OR' },
       ]),
-    ).rejects.toThrow('Mixed AND/OR')
+    ).toBe(1)
+    expect(
+      await count([
+        { field: 'name', operator: 'gte', value: 'user 3' },
+        { field: 'name', operator: 'lte', value: 'user 5' },
+      ]),
+    ).toBe(3)
     await expect(
       count([{ field: 'email', operator: 'nope' as 'eq', value: 'x' }]),
-    ).rejects.toThrow('Unknown operator')
+    ).rejects.toThrow('operator "nope" is not supported')
   })
 
   test('updateMany, deleteMany and delete by missing id', async () => {
