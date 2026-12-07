@@ -422,9 +422,12 @@ export function BackendMethod<type = unknown>(
                           httpStatusCode: 400,
                         } satisfies ErrorInfo
                       y = rows[0]
-                      await (
-                        repo.getEntityRef(y) as rowHelperImplementation<any>
-                      )._updateEntityBasedOnApi(rowInfo.data)
+                      // The client's fields are only a proposed update, so an entity that
+                      // refuses the update leaves the method the stored row.
+                      if (repo.metadata.apiUpdateAllowed(y))
+                        await (
+                          repo.getEntityRef(y) as rowHelperImplementation<any>
+                        )._updateEntityBasedOnApi(rowInfo.data)
                     }
                     if (!remult.isAllowedForInstance(y, allowed))
                       throw new ForbiddenError()
