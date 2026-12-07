@@ -295,6 +295,12 @@
   [data-variant='cell'][data-kind='number'] .ro {
     text-align: end;
   }
+  [data-variant='cell'][data-kind='boolean'] .ro {
+    text-align: center;
+  }
+  [data-variant='cell'] .switch-wrap {
+    justify-content: center;
+  }
 
   .ro {
     min-width: 0;

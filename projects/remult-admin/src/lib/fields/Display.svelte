@@ -22,7 +22,10 @@
       ></span
     >
   {:else}
-    <span class="bool off" title="false">false</span>
+    <span class="bool off" title="false"
+      ><Icon name="x" size={14} stroke={2} /><span class="sr-only">false</span
+      ></span
+    >
   {/if}
 {:else if d.kind === 'color'}
   <span class="color"
@@ -62,8 +65,7 @@
     color: var(--success);
   }
   .bool.off {
-    color: var(--text-faint);
-    font-size: var(--text-sm);
+    color: var(--danger);
   }
   .color {
     display: inline-flex;

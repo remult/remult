@@ -27,6 +27,7 @@
     captionOf,
     onapply,
     onremove,
+    loadCounts,
   }: {
     field: FieldUIInfo
     /** The chip being edited; undefined when adding. */
@@ -35,6 +36,7 @@
     captionOf: (id: unknown) => unknown
     onapply: (chip: FilterChip) => void
     onremove?: () => void
+    loadCounts?: () => Promise<Map<unknown, number>>
   } = $props()
 
   // svelte-ignore state_referenced_locally
@@ -114,6 +116,7 @@
       value={list}
       {label}
       {captionOf}
+      {loadCounts}
       onchange={(v) => (value = v)}
     />
   {:else if choice.arity !== 0 && isDate}
