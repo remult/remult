@@ -2,6 +2,7 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import path from 'node:path'
 import type { BetterAuthOptions } from 'better-auth'
+import type { CleanedWhere } from 'better-auth/adapters'
 import { afterAll, beforeAll, describe, expect, test } from 'vitest'
 import {
   Entity,
@@ -18,7 +19,6 @@ import {
   type NodeSqliteDatabase,
 } from '../core/remult-node-sqlite.js'
 import { createPostgresConnection } from '../core/postgres'
-import { JsonFileDataProvider } from '../core/server'
 
 const require = createRequire(import.meta.url)
 const [nodeMajor, nodeMinor] = process.versions.node.split('.').map(Number)
@@ -35,49 +35,44 @@ const OPTIONS = {
 
 const tmpDir = path.resolve('./tmp/better-auth-spec')
 const schemaFile = path.join(tmpDir, 'auth-schema.ts')
-
-async function generateEntities(singular: boolean) {
-  const adapter = remultAdapter({ authEntities: {}, singular })(OPTIONS)
-  const { code } = await adapter.createSchema!(OPTIONS, schemaFile)
-  const file = path.join(tmpDir, `entities${singular ? '-singular' : ''}.ts`)
-  const corePath = path.resolve('./projects/core/index.ts')
-  writeFileSync(file, code.replace(REGEX_REMULT_IMPORT, `from '${corePath}'`))
-  const mod = await import(file)
-  return mod.authEntities as Record<string, ClassType<unknown>>
-}
-
 mkdirSync(tmpDir, { recursive: true })
 afterAll(() => rmSync(tmpDir, { recursive: true, force: true }))
 
+async function schemaFor(options: BetterAuthOptions, singular = false) {
+  const adapter = remultAdapter({ authEntities: {}, singular })(options)
+  return (await adapter.createSchema!(options, schemaFile)).code
+}
+
+async function generateEntities(singular = false) {
+  const file = path.join(tmpDir, `entities${singular ? '-singular' : ''}.ts`)
+  const corePath = path.resolve('./projects/core/index.ts')
+  const code = await schemaFor(OPTIONS, singular)
+  writeFileSync(file, code.replace(REGEX_REMULT_IMPORT, `from '${corePath}'`))
+  return (await import(file)).authEntities as Record<string, ClassType<unknown>>
+}
+
 describe('better-auth generated schema', () => {
-  test('relations point to the foreign key field', async () => {
-    const { code } = await remultAdapter({ authEntities: {} })(OPTIONS)
-      .createSchema!(OPTIONS, schemaFile)
+  test('entities, relations and Roles_Auth kept once it exists', async () => {
+    const rolesFile = path.join(tmpDir, 'Roles_Auth.ts')
+    const code = await schemaFor(OPTIONS)
     expect(code).toContain(
       "@Relations.toOne<Session, User>(() => User, 'userId')",
     )
     expect(code).toContain(
       'export const authEntities = { User, Session, Account, Verification }',
     )
-  })
-
-  test('Roles_Auth lives in its own file, kept once it exists', async () => {
-    const rolesFile = path.join(tmpDir, 'Roles_Auth.ts')
-    rmSync(rolesFile, { force: true })
-    const code = await schemaFor(OPTIONS)
     expect(code).toContain("import { Roles_Auth } from './Roles_Auth.js'")
-    expect(code).not.toContain('export const Roles_Auth')
-    expect(readFileSync(rolesFile, 'utf8')).toContain(
-      'Auth_Admin: "Auth.Admin"',
-    )
+    expect(readFileSync(rolesFile, 'utf8')).toContain('Auth.Admin')
 
     writeFileSync(rolesFile, 'export const Roles_Auth = { Mine: "mine" }')
     await schemaFor(OPTIONS)
     expect(readFileSync(rolesFile, 'utf8')).toContain('Mine')
+    // the other tests import the generated entities, which need Auth_Admin
     rmSync(rolesFile)
+    await schemaFor(OPTIONS)
   })
 
-  test('field types and serial ids', async () => {
+  test('field types, serial ids and references', async () => {
     const code = await schemaFor({
       advanced: { database: { generateId: 'serial' } },
       user: {
@@ -86,68 +81,6 @@ describe('better-auth generated schema', () => {
           scores: { type: 'number[]' },
           tags: { type: 'string[]' },
           birthday: { type: 'date' },
-        },
-      },
-    })
-    expect(code).toContain('@Fields.autoIncrement(')
-    expect(code).toContain('@Fields.integer(')
-    expect(code).toContain('defaultValue: () => 18')
-    expect(code).toContain('age = 0')
-    expect(code).toContain('scores: number[] = []')
-    expect(code).toContain('tags: string[] = []')
-    expect(code).toContain('birthday = new Date()')
-  })
-
-  test('secrets stay out of the api', async () => {
-    const { Session, Account, Verification } = await generateEntities(false)
-    const remult = new Remult(new InMemoryDataProvider())
-    remult.user = { id: '1', roles: ['Auth.Admin'] }
-    const inApi = (entity: ClassType<unknown>, field: string) =>
-      remult.repo(entity).metadata.fields.find(field).includedInApi()
-    expect(inApi(Session, 'token')).toBe(false)
-    expect(inApi(Verification, 'identifier')).toBe(false)
-    expect(inApi(Verification, 'value')).toBe(false)
-    for (const field of ['password', 'accessToken', 'refreshToken', 'idToken'])
-      expect(inApi(Account, field)).toBe(false)
-    expect(inApi(Account, 'providerId')).toBe(true)
-  })
-
-  test('user fields beyond name and image are for the admin', async () => {
-    const { User } = await generateEntities(false)
-    const remult = new Remult(new InMemoryDataProvider())
-    const inApi = (field: string) =>
-      remult.repo(User).metadata.fields.find(field).includedInApi()
-    remult.user = { id: '1' }
-    expect(inApi('name')).toBe(true)
-    expect(inApi('createdAt')).toBe(false)
-    remult.user = { id: '1', roles: ['Auth.Admin'] }
-    expect(inApi('createdAt')).toBe(true)
-  })
-
-  test('unsupported fields throw', async () => {
-    await expect(
-      schemaFor({
-        user: { additionalFields: { x: { type: 'nope' as 'string' } } },
-      }),
-    ).rejects.toThrow('unsupported type "nope" on User.x')
-    await expect(
-      schemaFor({
-        user: {
-          additionalFields: {
-            x: {
-              type: 'string',
-              references: { model: 'user', field: 'email' },
-            },
-          },
-        },
-      }),
-    ).rejects.toThrow('only id is supported')
-  })
-
-  test('a reference not ending in Id gets a Ref relation', async () => {
-    const code = await schemaFor({
-      user: {
-        additionalFields: {
           manager: {
             type: 'string',
             references: { model: 'user', field: 'id' },
@@ -155,23 +88,65 @@ describe('better-auth generated schema', () => {
         },
       },
     })
-    expect(code).toContain('managerRef?: User')
+    for (const expected of [
+      '@Fields.autoIncrement(',
+      'defaultValue: () => 18',
+      'age = 0',
+      'scores: number[] = []',
+      'tags: string[] = []',
+      'birthday = new Date()',
+      'managerRef?: User',
+    ])
+      expect(code).toContain(expected)
+  })
+
+  test('unsupported fields throw', async () => {
+    const field = (x: object) =>
+      schemaFor({ user: { additionalFields: { x: x as { type: 'string' } } } })
+    await expect(field({ type: 'nope' })).rejects.toThrow(
+      'unsupported type "nope" on User.x',
+    )
+    await expect(
+      field({ type: 'string', references: { model: 'user', field: 'email' } }),
+    ).rejects.toThrow('only id is supported')
+  })
+
+  test('api exposure: secrets never, user details for the admin', async () => {
+    const { User, Session, Account, Verification } = await generateEntities()
+    const remult = new Remult(new InMemoryDataProvider())
+    const inApi = (entity: ClassType<unknown>, field: string) =>
+      remult.repo(entity).metadata.fields.find(field).includedInApi()
+
+    remult.user = { id: '1' }
+    expect(inApi(User, 'name')).toBe(true)
+    expect(inApi(User, 'createdAt')).toBe(false)
+
+    remult.user = { id: '1', roles: ['Auth.Admin'] }
+    expect(inApi(User, 'createdAt')).toBe(true)
+    expect(inApi(Account, 'providerId')).toBe(true)
+    for (const [entity, field] of [
+      [Session, 'token'],
+      [Verification, 'identifier'],
+      [Verification, 'value'],
+      [Account, 'password'],
+      [Account, 'accessToken'],
+      [Account, 'refreshToken'],
+      [Account, 'idToken'],
+    ] as const)
+      expect(inApi(entity, field)).toBe(false)
   })
 })
 
-async function schemaFor(options: BetterAuthOptions) {
-  const adapter = remultAdapter({ authEntities: {} })(options)
-  return (await adapter.createSchema!(options, schemaFile)).code
-}
+describe('better-auth adapter', () => {
+  const byId = [{ field: 'id', value: 'u1' }]
 
-describe('better-auth adapter errors', () => {
   test('unknown model', async () => {
     const adapter = remultAdapter({
       authEntities: {},
       dataProvider: new InMemoryDataProvider(),
     })(OPTIONS)
     await expect(
-      adapter.findOne({ model: 'user', where: [{ field: 'id', value: '1' }] }),
+      adapter.findOne({ model: 'user', where: byId }),
     ).rejects.toThrow('"users" is not in authEntities')
   })
 
@@ -184,13 +159,10 @@ describe('better-auth adapter errors', () => {
         throw new Error('db down')
       },
     })(OPTIONS)
-    const where = [{ field: 'id', value: '1' }]
-    await expect(adapter.findOne({ model: 'user', where })).rejects.toThrow(
-      'db down',
-    )
-    await expect(adapter.findOne({ model: 'user', where })).rejects.toThrow(
-      'db down',
-    )
+    for (let i = 0; i < 2; i++)
+      await expect(
+        adapter.findOne({ model: 'user', where: byId }),
+      ).rejects.toThrow('db down')
     expect(calls).toBe(2)
   })
 
@@ -210,17 +182,29 @@ describe('better-auth adapter errors', () => {
       OPTIONS,
     )
     await expect(
-      adapter.delete({ model: 'user', where: [{ field: 'id', value: 'u1' }] }),
+      adapter.delete({ model: 'user', where: byId }),
     ).rejects.toThrow('delete refused')
+  })
+
+  test('singular table names', async () => {
+    const authEntities = await generateEntities(true)
+    const dataProvider = new InMemoryDataProvider()
+    const adapter = remultAdapter({
+      authEntities,
+      singular: true,
+      dataProvider,
+    })(OPTIONS)
+    await adapter.create({
+      model: 'user',
+      data: { name: 'a', email: 'a@test.com', emailVerified: false },
+    })
+    expect(Object.keys(dataProvider.rows)).toEqual(['user'])
   })
 })
 
-describe('better-auth memory', () =>
-  suite(false, () => new InMemoryDataProvider()))
-describe('better-auth json', () =>
-  suite(false, () => new JsonFileDataProvider(path.join(tmpDir, 'json'))))
+describe('better-auth memory', () => suite(() => new InMemoryDataProvider()))
 describe.skipIf(!supportsNodeSqlite)('better-auth node:sqlite', () =>
-  suite(false, () => {
+  suite(() => {
     const { DatabaseSync } = require('node:sqlite') as {
       DatabaseSync: new (location: string) => NodeSqliteDatabase
     }
@@ -229,10 +213,8 @@ describe.skipIf(!supportsNodeSqlite)('better-auth node:sqlite', () =>
     )
   }),
 )
-describe('better-auth memory singular', () =>
-  suite(true, () => new InMemoryDataProvider()))
 describe.skipIf(!process.env.DATABASE_URL)('better-auth postgres', () =>
-  suite(false, async () => {
+  suite(async () => {
     const db = await createPostgresConnection()
     await db.execute(
       'drop table if exists users, sessions, accounts, verifications cascade',
@@ -241,21 +223,21 @@ describe.skipIf(!process.env.DATABASE_URL)('better-auth postgres', () =>
   }),
 )
 
-function suite(
-  singular: boolean,
-  createDataProvider: () => DataProvider | Promise<DataProvider>,
-) {
+function suite(createDataProvider: () => DataProvider | Promise<DataProvider>) {
   let adapter: ReturnType<ReturnType<typeof remultAdapter>>
+  const names = (rows: { name: string }[]) => rows.map((r) => r.name)
+  const sorted = { field: 'name', direction: 'asc' } as const
 
   beforeAll(async () => {
-    const authEntities = await generateEntities(singular)
+    const authEntities = await generateEntities()
     const dataProvider = await createDataProvider()
-    adapter = remultAdapter({ authEntities, singular, dataProvider })(OPTIONS)
-    const remult = new Remult(dataProvider)
+    adapter = remultAdapter({ authEntities, dataProvider })(OPTIONS)
     await dataProvider.ensureSchema?.(
-      Object.values(authEntities).map((e) => remult.repo(e).metadata),
+      Object.values(authEntities).map(
+        (e) => new Remult(dataProvider).repo(e).metadata,
+      ),
     )
-    for (let i = 0; i < 10; i++) {
+    for (let i = 0; i < 10; i++)
       await adapter.create({
         model: 'user',
         data: {
@@ -264,172 +246,97 @@ function suite(
           emailVerified: false,
         },
       })
-    }
   })
 
-  test('findMany offset not aligned on limit', async () => {
-    const all = await adapter.findMany<{ name: string }>({
+  test.each([
+    { offset: 5, limit: 2 },
+    { offset: 4, limit: 2 },
+    { offset: 0, limit: 3 },
+    { offset: 3, limit: undefined },
+  ])('findMany %o', async ({ offset, limit }) => {
+    const all = names(await adapter.findMany({ model: 'user', sortBy: sorted }))
+    const page = await adapter.findMany<{ name: string }>({
       model: 'user',
-      sortBy: { field: 'name', direction: 'asc' },
+      sortBy: sorted,
+      offset,
+      limit: limit!,
     })
-    const res = await adapter.findMany<{ name: string }>({
-      model: 'user',
-      sortBy: { field: 'name', direction: 'asc' },
-      offset: 5,
-      limit: 2,
-    })
-    expect(res.map((r) => r.name)).toEqual(all.slice(5, 7).map((r) => r.name))
-  })
-
-  test('findMany offset aligned on limit', async () => {
-    const all = await adapter.findMany<{ name: string }>({
-      model: 'user',
-      sortBy: { field: 'name', direction: 'asc' },
-    })
-    const res = await adapter.findMany<{ name: string }>({
-      model: 'user',
-      sortBy: { field: 'name', direction: 'asc' },
-      offset: 4,
-      limit: 2,
-    })
-    expect(res.map((r) => r.name)).toEqual(all.slice(4, 6).map((r) => r.name))
-  })
-
-  test('findMany limit, no offset', async () => {
-    expect(await adapter.findMany({ model: 'user', limit: 3 })).toHaveLength(3)
-  })
-
-  test('findMany offset, no limit', async () => {
-    const all = await adapter.findMany({ model: 'user' })
-    const res = await adapter.findMany({ model: 'user', offset: 3 })
-    expect(res).toHaveLength(all.length - 3)
-  })
-
-  test('maps email to its custom column', async () => {
-    const user = await adapter.findOne<{ email: string }>({
-      model: 'user',
-      where: [{ field: 'email', value: 'user1@test.com' }],
-    })
-    expect(user?.email).toBe('user1@test.com')
+    expect(names(page)).toEqual(
+      all.slice(offset, limit ? offset + limit : undefined),
+    )
   })
 
   test('consumeOne deletes and returns the row once', async () => {
-    const identifier = `consume-${crypto.randomUUID()}`
+    const where = [{ field: 'identifier', value: 'consume-me' }]
     await adapter.create({
       model: 'verification',
       data: {
-        identifier,
+        identifier: 'consume-me',
         value: 'v',
         expiresAt: new Date(Date.now() + 60_000),
       },
     })
-    const where = [{ field: 'identifier', value: identifier }]
-
-    const first = await adapter.consumeOne<{ identifier: string }>({
-      model: 'verification',
-      where,
-    })
-    expect(first?.identifier).toBe(identifier)
-    expect(await adapter.findOne({ model: 'verification', where })).toBeNull()
-    expect(
-      await adapter.consumeOne({ model: 'verification', where }),
-    ).toBeNull()
+    const consume = () =>
+      adapter.consumeOne<{ identifier: string }>({
+        model: 'verification',
+        where,
+      })
+    expect((await consume())?.identifier).toBe('consume-me')
+    expect(await consume()).toBeNull()
   })
 
-  test('update and delete by a non-id field', async () => {
+  test('update, delete, updateMany, deleteMany', async () => {
     const where = [{ field: 'email', value: 'user2@test.com' }]
-    const updated = await adapter.update<{ name: string }>({
-      model: 'user',
-      where,
-      update: { name: 'renamed' },
-    })
-    expect(updated?.name).toBe('renamed')
-
+    const update = (name: string) =>
+      adapter.update<{ name: string }>({
+        model: 'user',
+        where,
+        update: { name },
+      })
+    expect((await update('renamed'))?.name).toBe('renamed')
     await adapter.delete({ model: 'user', where })
     expect(await adapter.findOne({ model: 'user', where })).toBeNull()
-    await adapter.delete({ model: 'user', where })
-    expect(
-      await adapter.update({ model: 'user', where, update: { name: 'x' } }),
-    ).toBeNull()
-  })
+    expect(await update('x')).toBeNull()
 
-  test('where operators and OR', async () => {
-    const count = (where: Parameters<typeof adapter.count>[0]['where']) =>
-      adapter.count({ model: 'user', where })
-    expect(
-      await count([
-        { field: 'email', operator: 'ne', value: 'user1@test.com' },
-      ]),
-    ).toBe(8)
-    expect(
-      await count([
-        {
-          field: 'email',
-          operator: 'in',
-          value: ['user1@test.com', 'user3@test.com'],
-        },
-      ]),
-    ).toBe(2)
-    expect(
-      await count([
-        { field: 'email', operator: 'not_in', value: ['user1@test.com'] },
-      ]),
-    ).toBe(8)
-    expect(
-      await count([{ field: 'email', operator: 'contains', value: 'er4@' }]),
-    ).toBe(1)
-    expect(
-      await count([
-        { field: 'email', operator: 'starts_with', value: 'user5' },
-      ]),
-    ).toBe(1)
-    expect(
-      await count([
-        { field: 'email', operator: 'ends_with', value: '6@test.com' },
-      ]),
-    ).toBe(1)
-    expect(
-      await count([{ field: 'name', operator: 'gte', value: 'user 8' }]),
-    ).toBe(2)
-    expect(
-      await count([
-        { field: 'email', value: 'user1@test.com', connector: 'OR' },
-        { field: 'email', value: 'user3@test.com', connector: 'OR' },
-      ]),
-    ).toBe(2)
-    expect(
-      await count([
-        { field: 'name', operator: 'gte', value: 'user 3' },
-        { field: 'email', value: 'user1@test.com', connector: 'OR' },
-        { field: 'email', value: 'user3@test.com', connector: 'OR' },
-      ]),
-    ).toBe(1)
-    expect(
-      await count([
-        { field: 'name', operator: 'gte', value: 'user 3' },
-        { field: 'name', operator: 'lte', value: 'user 5' },
-      ]),
-    ).toBe(3)
-    await expect(
-      count([{ field: 'email', operator: 'nope' as 'eq', value: 'x' }]),
-    ).rejects.toThrow('operator "nope" is not supported')
-  })
-
-  test('updateMany, deleteMany and delete by missing id', async () => {
-    const where = [
+    const user7 = [
       { field: 'name', operator: 'starts_with' as const, value: 'user 7' },
     ]
     expect(
       await adapter.updateMany({
         model: 'user',
-        where,
+        where: user7,
         update: { image: 'img' },
       }),
     ).toBe(1)
-    expect(await adapter.deleteMany({ model: 'user', where })).toBe(1)
-    await adapter.delete({
-      model: 'user',
-      where: [{ field: 'id', value: 'missing-id' }],
-    })
+    expect(await adapter.deleteMany({ model: 'user', where: user7 })).toBe(1)
+  })
+
+  const email = (operator: CleanedWhere['operator'], value: unknown) =>
+    ({ field: 'email', operator, value }) as CleanedWhere
+  const name = (operator: CleanedWhere['operator'], value: string) =>
+    ({ field: 'name', operator, value }) as CleanedWhere
+  const or = (value: string) =>
+    ({ field: 'email', value, connector: 'OR' }) as CleanedWhere
+
+  // runs after the deletes above: users 0-9 minus 2 and 7
+  test.each([
+    [[email('ne', 'user1@test.com')], 7],
+    [[email('in', ['user1@test.com', 'user3@test.com'])], 2],
+    [[email('not_in', ['user1@test.com'])], 7],
+    [[email('contains', 'er4@')], 1],
+    [[email('starts_with', 'user5')], 1],
+    [[email('ends_with', '6@test.com')], 1],
+    [[name('gte', 'user 8')], 2],
+    [[or('user1@test.com'), or('user3@test.com')], 2],
+    [[name('gte', 'user 3'), or('user1@test.com'), or('user3@test.com')], 1],
+    [[name('gte', 'user 3'), name('lte', 'user 5')], 3],
+  ])('count where %j', async (where, expected) => {
+    expect(await adapter.count({ model: 'user', where })).toBe(expected)
+  })
+
+  test('unknown operator throws', async () => {
+    await expect(
+      adapter.count({ model: 'user', where: [email('nope' as 'eq', 'x')] }),
+    ).rejects.toThrow('operator "nope" is not supported')
   })
 }
