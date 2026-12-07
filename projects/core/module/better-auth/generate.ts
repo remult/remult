@@ -2,7 +2,7 @@ import type { BetterAuthDBSchema, DBFieldAttribute } from 'better-auth/db'
 
 const REGEX_BLOCK_COMMENT = /\/\*.*\*\/\s*/
 
-// never sent over the remult api, not even to an admin (verification identifier holds reset tokens)
+// generated as includeInApi: false (verification identifier holds reset tokens)
 const SECRET = [
   'token',
   'password',
