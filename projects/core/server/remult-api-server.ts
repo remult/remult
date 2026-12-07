@@ -757,6 +757,7 @@ export class RemultServerImplementation<RequestType>
           () => remult.subscriptionServer!,
           () => remult.liveQueryStorage!,
           this.runWithSerializedJsonContextData,
+          (entityKey) => x.reportWrite(entityKey),
         )
         if (!options?.skipDataProvider) x.dataProvider = dataProvider
         x.subscriptionServer = this.subscriptionServer

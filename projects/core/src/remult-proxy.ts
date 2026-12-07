@@ -94,6 +94,17 @@ export class RemultProxy implements Remult {
   clearAllCache() {
     return remultStatic.remultFactory().clearAllCache()
   }
+  /* @internal*/
+  get writeListeners() {
+    return remultStatic.remultFactory().writeListeners
+  }
+  /* @internal*/
+  reportWrite(entityKey: string) {
+    return remultStatic.remultFactory().reportWrite(entityKey)
+  }
+  onWrite(listener: (entityKey: string) => void) {
+    return remultStatic.remultFactory().onWrite(listener)
+  }
   /**
    * @deprecated Mutating the shared request `remult` is unsafe (it can affect a
    * concurrent `+page.server.ts` on the server). Scope the rest fetch to the read
