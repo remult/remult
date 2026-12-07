@@ -511,6 +511,7 @@ export class DataApi<T = unknown> {
     response: DataApiResponse,
     id: any,
     what: (row: T) => Promise<void>,
+    transactional = false,
   ) {
     try {
       var where: EntityFilter<any>[] = [
@@ -522,25 +523,33 @@ export class DataApi<T = unknown> {
         else where.push(this.repository.metadata.options.apiPrefilter)
       }
 
-      await this.repository
-        .find({
-          where: { $and: where } as EntityFilter<any>,
-          include: this.includeNone(),
+      const run = async (repository: Repository<T>) =>
+        await repository
+          .find({
+            where: { $and: where } as EntityFilter<any>,
+            include: this.includeNone(),
+          })
+          .then(async (r) => {
+            if (r.length == 0) response.notFound()
+            else if (r.length > 1)
+              response.error(
+                {
+                  message:
+                    `id "${id}" is not unique for entity ` +
+                    this.repository.metadata.key,
+                },
+                this.repository.metadata,
+                400,
+              )
+            else await what(r[0])
+          })
+      // A proxy such as RestDataProvider has no transaction, so its writes run outside one.
+      if (transactional && !this.remult.dataProvider.isProxy)
+        await doTransaction(this.remult, async () => {
+          // this.repository is bound to the provider outside the transaction, so a row read or saved through it would skip the rollback.
+          await run(this.remult.repo(this.repository.metadata.entityType))
         })
-        .then(async (r) => {
-          if (r.length == 0) response.notFound()
-          else if (r.length > 1)
-            response.error(
-              {
-                message:
-                  `id "${id}" is not unique for entity ` +
-                  this.repository.metadata.key,
-              },
-              this.repository.metadata,
-              400,
-            )
-          else await what(r[0])
-        })
+      else await run(this.repository)
     } catch (err: any) {
       response.error(err, this.repository.metadata)
     }
@@ -609,9 +618,18 @@ export class DataApi<T = unknown> {
     id: any,
     body: any,
   ) {
-    await this.doOnId(response, id, async (row) =>
-      response.success(await this.actualUpdate(row, body, req)),
+    let updated: any
+    let found = false
+    await this.doOnId(
+      response,
+      id,
+      async (row) => {
+        updated = await this.actualUpdate(row, body, req)
+        found = true
+      },
+      true,
     )
+    if (found) response.success(updated)
   }
   async actualDelete(row: any) {
     if (!this.repository.getEntityRef(row).apiDeleteAllowed) {
@@ -621,26 +639,35 @@ export class DataApi<T = unknown> {
   }
 
   async delete(response: DataApiResponse, id: any) {
-    await this.doOnId(response, id, async (row) => {
-      await this.actualDelete(row)
-      response.deleted()
-    })
+    let found = false
+    await this.doOnId(
+      response,
+      id,
+      async (row) => {
+        await this.actualDelete(row)
+        found = true
+      },
+      true,
+    )
+    if (found) response.deleted()
   }
 
   async post(body: any, req: DataApiRequest) {
     let options =
       req.get('_select') === 'none' ? { select: 'none' as const } : undefined
     const insert = async (what: any) => {
-      let newr = this.repository.create()
+      // this.repository is bound to the provider outside doTransaction, so a row made through it would save outside it.
+      const repository = this.remult.repo(this.repository.metadata.entityType)
+      let newr = repository.create()
       await (
-        this.repository.getEntityRef(newr) as rowHelperImplementation<T>
+        repository.getEntityRef(newr) as rowHelperImplementation<T>
       )._updateEntityBasedOnApi(what)
-      if (!this.repository.getEntityRef(newr).apiInsertAllowed) {
+      if (!repository.getEntityRef(newr).apiInsertAllowed) {
         throw new ForbiddenError()
       }
-      await this.repository.getEntityRef(newr).save(options)
+      await repository.getEntityRef(newr).save(options)
       if (options?.select === 'none') return undefined
-      return this.repository.getEntityRef(newr).toApiJson()
+      return repository.getEntityRef(newr).toApiJson()
     }
     if (Array.isArray(body)) {
       let result: any[] = []
@@ -664,7 +691,14 @@ export class DataApi<T = unknown> {
           )
       })
       return result
-    } else return await insert(body)
+    } else if (this.remult.dataProvider.isProxy) return await insert(body)
+    else {
+      let inserted: any
+      await doTransaction(this.remult, async () => {
+        inserted = await insert(body)
+      })
+      return inserted
+    }
   }
 }
 
