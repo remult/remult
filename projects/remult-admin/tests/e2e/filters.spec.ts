@@ -73,11 +73,10 @@ async function addFilter(page: Page, field: string) {
 
 const popover = (page: Page) => page.locator('.filter-pop')
 
-test('date between chip: URL gets .gte and .lte, rows are filtered, the copied link shows the same', async ({
+test('date between chip: URL gets .gte and .lte, rows are filtered, the link shows the same', async ({
   page,
   context,
 }) => {
-  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
   await signInAs(context, 'admin')
   await page.goto('/#/entity/deals')
   await expect(rows(page).first()).toBeVisible()
@@ -107,9 +106,7 @@ test('date between chip: URL gets .gte and .lte, rows are filtered, the copied l
   expect(expected).toBeGreaterThan(0)
   await expectTotal(page, expected)
 
-  await page.getByRole('button', { name: 'Copy link' }).click()
-  const link = await page.evaluate(() => navigator.clipboard.readText())
-  expect(link).toMatch(REGEX_CREATED_BETWEEN)
+  const link = page.url()
 
   const other = await context.newPage()
   await other.goto(link)

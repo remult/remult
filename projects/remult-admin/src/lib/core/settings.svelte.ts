@@ -1,4 +1,5 @@
 import type { AdminEditMode } from '../../../../core/server/remult-admin'
+import type { CsvValueList } from '../table/csv.js'
 
 const KEY = 'RemultAdmin_2026_11'
 
@@ -18,6 +19,11 @@ export type Settings = {
   schemaPositions: Record<string, { x: number; y: number }>
   lastLocation: string
   navCollapsed: boolean
+  hideIds: boolean
+  hideRelationKeys: boolean
+  /** Per entity column choices over the hide rules, by field key. */
+  columns: Record<string, Record<string, boolean>>
+  csvValueList: CsvValueList
 }
 
 export type Session = { bearerAuth: string; forbiddenEntities: string[] }
@@ -37,6 +43,10 @@ const settingsDefaults = (): Settings => ({
   schemaPositions: {},
   lastLocation: '/',
   navCollapsed: false,
+  hideIds: true,
+  hideRelationKeys: true,
+  columns: {},
+  csvValueList: 'label',
 })
 
 const sessionDefaults = (): Session => ({

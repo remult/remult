@@ -1,7 +1,7 @@
 {
   "name": "remult-mono-repo",
   "description": "See projects/core for the remult core package.json. This package.json is used for remult/core development, test projects and experimental work. See ",
-  "version": "3.5.0-next.2",
+  "version": "3.5.0-next.7",
   "scripts": {
     "format": "prettier \"./projects/core/**\" --write",
     "test": "vitest --ui --coverage",
@@ -57,7 +57,7 @@
     "@types/koa": "^2.13.5",
     "@types/koa__router": "^8.0.11",
     "@types/koa-bodyparser": "^4.3.7",
-    "@types/mssql": "^4.0.10",
+    "@types/mssql": "^12.3.2",
     "@types/node": "^20.14.13",
     "@types/pg": "^8.6.3",
     "@types/sql.js": "^1.4.9",
@@ -92,6 +92,7 @@
     "koa": "^2.16.1",
     "koa-bodyparser": "^4.3.0",
     "mongodb": "^4.17.1",
+    "mssql": "^12.8.3",
     "mysql": "^2.18.1",
     "mysql2": "^3.9.8",
     "next": "^14.2.28",

@@ -1,86 +1,114 @@
 ---
-llm: "Microsoft SQL Server via createKnexDataProvider with the mssql client (tedious driver) on the dataProvider option."
+llm: "Microsoft SQL Server via createMssqlDataProvider from remult/mssql (mssql package, tedious driver), or reuse an existing mssql ConnectionPool. Knex with the mssql client is still supported."
 ---
 
 # Microsoft SQL Server
 
-### Step 1: Install Required Packages
+Remult has a native SQL Server provider built on the [`mssql`](https://www.npmjs.com/package/mssql) package (which uses the `tedious` driver and provides connection pooling and transactions).
 
-Install `knex` and `tedious` to enable Microsoft SQL Server integration.
+### Step 1: Install the `mssql` package
 
 ```sh
-npm i knex tedious
+npm i mssql
 ```
 
-### Step 2: Configure the `dataProvider`
+### Step 2: Set the `dataProvider` Property
 
-In your `index.ts` (or server file), configure the `dataProvider` to use Microsoft SQL Server with the following `knex` client configuration:
-
-```ts{5,11-25}
+```ts{5,9-22}
 // index.ts
 
 import express from "express"
 import { remultApi } from "remult/remult-express"
-import { createKnexDataProvider } from "remult/remult-knex"
+import { createMssqlDataProvider } from "remult/mssql"
 
 const app = express()
 
 app.use(
   remultApi({
-    dataProvider: createKnexDataProvider({
-      // Knex client configuration for MSSQL
-      client: "mssql",
-      connection: {
-        server: "127.0.0.1", // SQL Server address
-        database: "test", // Your database name
-        user: "your_database_user", // SQL Server user
-        password: "your_database_password", // Password for the SQL Server user
-        options: {
-          enableArithAbort: true, // Required option for newer versions of MSSQL
-          encrypt: false, // Set to true if using Azure
-          instanceName: "sqlexpress", // Optional: Define the SQL Server instance name
-        },
+    dataProvider: createMssqlDataProvider({
+      // an `mssql` config object, or a connection string
+      server: "127.0.0.1", // SQL Server address
+      database: "test", // Your database name
+      user: "your_database_user",
+      password: "your_database_password",
+      options: {
+        encrypt: false, // Set to true if using Azure
+        trustServerCertificate: true,
+        instanceName: "sqlexpress", // Optional: Define the SQL Server instance name
       },
     }),
   })
 )
 ```
 
-### Step 3: Use an Existing `knex` Provider (Optional)
-
-If you have an existing `knex` instance, you can easily integrate it with Remult like this:
+### Alternative: Use an Existing `mssql` Connection Pool
 
 ```ts
 import express from 'express'
-import { KnexDataProvider } from 'remult/remult-knex'
+import sql from 'mssql'
+import { SqlDatabase } from 'remult'
+import { MssqlDataProvider } from 'remult/mssql'
 import { remultApi } from 'remult/remult-express'
-import knex from 'knex'
 
-const knexDb = knex({
-  client: 'mssql', // Specify MSSQL as the client
-  connection: {
-    // Add your MSSQL connection details here
-    server: '127.0.0.1',
-    user: 'your_database_user',
-    password: 'your_database_password',
-    database: 'test',
-  },
-})
+const pool = await new sql.ConnectionPool({
+  server: '127.0.0.1',
+  database: 'test',
+  user: 'your_database_user',
+  password: 'your_database_password',
+  options: { encrypt: false },
+}).connect()
 
 const app = express()
 
 app.use(
   remultApi({
-    dataProvider: new KnexDataProvider(knexDb), // Use your existing knex instance
+    dataProvider: new SqlDatabase(new MssqlDataProvider(pool)),
   }),
 )
 ```
 
-### Explanation:
+### Using the `mssql` Object Directly
 
-- **`tedious`**: The underlying driver used by `knex` to connect to SQL Server.
-- **`client: "mssql"`**: Specifies that we are using Microsoft SQL Server.
-- **`createKnexDataProvider`**: Allows you to use `knex` to connect to SQL Server as the data provider for Remult.
-- **`options`**: The additional configuration for SQL Server, including `enableArithAbort` and `encrypt`.
+For what remult doesn't cover (bulk insert, table valued parameters, streaming ...), `MssqlDataProvider.getDb()` returns the `mssql` `ConnectionPool`.
 
-This setup lets you easily connect Remult to Microsoft SQL Server using `knex` for query building and `tedious` as the driver.
+```ts
+import { MssqlDataProvider } from 'remult/mssql'
+
+const result = await MssqlDataProvider.getDb()
+  .request()
+  .query('select count(*) as c from tasks')
+```
+
+### Notes
+
+- Inserts and updates are followed by a read of the saved row by id, since SQL Server's `OUTPUT` clause can't be appended the way `returning` is in other databases.
+- `Fields.json` and `Fields.object` are stored in `nvarchar(max)` columns.
+- `Date` values are sent as `datetime2`.
+
+### Alternative: Use Knex
+
+Remult can also connect to SQL Server through `knex` with the `mssql` client (`tedious` driver):
+
+```sh
+npm i knex tedious
+```
+
+```ts
+import { createKnexDataProvider } from 'remult/remult-knex'
+
+const dataProvider = createKnexDataProvider({
+  client: 'mssql',
+  connection: {
+    server: '127.0.0.1',
+    database: 'test',
+    user: 'your_database_user',
+    password: 'your_database_password',
+    options: {
+      enableArithAbort: true,
+      encrypt: false,
+    },
+  },
+})
+```
+
+Or pass an existing `knex` instance: `new KnexDataProvider(knexDb)`.

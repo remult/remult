@@ -16,6 +16,7 @@ import { Task } from './shared/Task.js'
 export const users: Record<string, UserInfo> = {
   admin: { id: 'admin', name: 'Admin', roles: ['admin'] },
   ops: { id: 'ops', name: 'Ops' },
+  blank: { id: 'blank', name: '' },
 }
 
 export function bearerOf(req: { headers?: Record<string, unknown> }) {

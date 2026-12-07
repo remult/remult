@@ -6,6 +6,8 @@ llm: 'Built-in /api/admin CRUD UI with entity diagram, gated by allow and config
 
 Enjoy a fully featured Admin UI for your entities, you can do CRUD operations on your entities, view their relationships in the Schema diagram, and ensure secure management with the same validations and authorizations as your application.
 
+<iframe style="width: 100%; aspect-ratio: 16 / 9" src="https://www.youtube-nocookie.com/embed/otVZFAa__iY" title="Remult Admin UI" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
+
 ## Enabling the Admin UI
 
 Add the Admin UI to your application by setting the `admin` option to `true` in the remult configuration.
@@ -17,7 +19,7 @@ export const api = remultApi({
 })
 ```
 
-### Tunning the Admin UI
+### Tuning the Admin UI
 
 You can pass some options to admin as well:
 
@@ -61,7 +63,7 @@ This only filters the UI, it is not security. Hidden entities stay reachable thr
 
 The admin UI follows your `allowApiInsert`, `allowApiUpdate` and `allowApiDelete` rules: actions the current user can't perform are hidden. A rule that is a function stays open in the UI, the server decides per row.
 
-The home page and **Your access** (bottom of the side nav) show, per entity, what the signed in user can do, as CRUD: create, read, update and delete. Each mark shows the kind of rule (a boolean, a role `R`, a list of roles `R[]` or a function `ƒ`), never the role names, and its color the verdict for this user: green allowed, red refused, grey nobody, dashed amber for a function that depends on the row (the server decides per row). **Read (prefilter)** adds a funnel when `apiPrefilter` narrows the rows for this user (a prefilter returning `{}`, for an admin say, is off). Your access also shows the user (name, id, roles).
+The home page shows, per entity, what the signed in user can do, as CRUD: create, read, update and delete. Each mark shows the kind of rule (a boolean, a role `R`, a list of roles `R[]` or a function `ƒ`), never the role names, and its color the verdict for this user: green allowed, red refused, grey nobody, dashed amber for a function that depends on the row (the server decides per row). **Read (prefilter)** adds a funnel when `apiPrefilter` narrows the rows for this user (a prefilter returning `{}`, for an admin say, is off). **Your access** (bottom of the side nav) shows who the server sees for the current token: name, id, roles and the other user fields.
 
 ## Accessing and Using the Admin UI
 
@@ -78,10 +80,10 @@ Navigate to `/api/admin`. Every request goes through your API, so the admin uses
 - **Schema**: an entity relationship diagram with automatic layouts. Drag entities to arrange them, positions are kept in the browser.
 - **Settings**: rows per page, confirm delete, captions or keys, theme (system, light or dark), live query, and the connection: a bearer token (kept for the tab only), a `localStorage` key to read the token from, and custom headers.
 
-## Demo in video
+![Admin UI home, with the signed in user's access per entity](/admin/home.webp)
 
-Watch this quick demo to see the Remult Admin UI in action:
+![Inline edit: edited cells are marked until saved](/admin/table.webp)
 
-<iframe width="560" height="315" src="https://www.youtube.com/embed/u7KG_vklHyA" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
+![A row in the drawer, dark theme](/admin/drawer.webp)
 
-This video showcases the key features and functionality of the Remult Admin UI, giving you a practical overview of how it can streamline your entity management process.
+![Schema diagram, dark theme](/admin/schema.webp)

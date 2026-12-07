@@ -11,12 +11,15 @@
     label,
     captionOf,
     onchange,
+    loadCounts,
   }: {
     field: FieldUIInfo
     value: unknown[]
     label: string
     captionOf: (id: unknown) => unknown
     onchange: (value: unknown[]) => void
+    /** Rows per value under the other filters; value lists only. */
+    loadCounts?: () => Promise<Map<unknown, number>>
   } = $props()
 
   // an enum this long earns a search box too
@@ -27,6 +30,14 @@
   const search = field.relationToOne ? new RelationSearch(field) : undefined
   onDestroy(() => search?.dispose())
   search?.search('')
+
+  let counts: Map<string, number> | undefined = $state.raw()
+  // svelte-ignore state_referenced_locally
+  if (loadCounts && !field.relationToOne)
+    loadCounts().then(
+      (m) => (counts = new Map([...m].map(([id, n]) => [key(id), n]))),
+      () => {},
+    )
 
   let query = $state('')
   let list: HTMLElement | undefined = $state()
@@ -136,6 +147,9 @@
           ><Icon name="check" size={11} stroke={2.5} /></span
         >
         <span class="option-label">{o.caption}</span>
+        {#if counts}<span class="option-count"
+            >{counts.get(key(o.id)) ?? 0}</span
+          >{/if}
       </label>
     {:else}
       <p class="none">
@@ -260,6 +274,12 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+  .option-count {
+    margin-inline-start: auto;
+    color: var(--text-faint);
+    font-size: var(--text-xs);
+    font-variant-numeric: tabular-nums;
   }
   .none {
     margin: 0;

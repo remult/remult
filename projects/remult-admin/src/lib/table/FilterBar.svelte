@@ -23,13 +23,17 @@
     filters,
     pageCaptions,
     onchange,
+    countsFor,
   }: {
     fields: FieldUIInfo[]
     filters: Chip[]
     /** The table page's relation captions, by valFieldKey: chips reuse them before asking. */
     pageCaptions: Record<string, Map<unknown, unknown>>
     onchange: (filters: Chip[]) => void
+    countsFor?: (f: FieldUIInfo) => Promise<Map<unknown, number>>
   } = $props()
+
+  const loadCounts = (f: FieldUIInfo) => countsFor && (() => countsFor(f))
 
   const label = (f: FieldUIInfo) =>
     settings.displayCaption ? f.caption : f.key
@@ -114,6 +118,7 @@
         chip={c}
         label={label(f)}
         captionOf={captionOf(f)}
+        loadCounts={loadCounts(f)}
         onapply={(next) => onchange(upsertChip(filters, next, c))}
         onremove={() => onchange(filters.filter((x) => x !== c))}
       />
@@ -157,6 +162,7 @@
             field={picked}
             label={label(picked)}
             captionOf={captionOf(picked)}
+            loadCounts={loadCounts(picked)}
             onapply={(c) => {
               adding = false
               onchange(upsertChip(filters, c))
