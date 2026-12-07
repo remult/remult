@@ -30,7 +30,11 @@ export interface RemultAdapterOptions {
 
 type Row = Record<string, unknown>
 
-const OPERATORS: Record<string, string> = {
+// typed on better-auth's operators: a new one fails the build until it's mapped
+const OPERATORS: Record<
+  Exclude<CleanedWhere['operator'], 'eq'>,
+  `$${string}`
+> = {
   ne: '$ne',
   lt: '$lt',
   lte: '$lte',
@@ -148,11 +152,11 @@ function filter(where: CleanedWhere[] = []): EntityFilter<Row> {
   const and: EntityFilter<Row>[] = []
   const or: EntityFilter<Row>[] = []
   for (const { field, operator = 'eq', value, connector } of where) {
-    const op = OPERATORS[operator]
-    if (!op && operator !== 'eq')
+    // a newer better-auth at runtime can still send an unmapped one
+    if (operator !== 'eq' && !OPERATORS[operator])
       throw new Error(`better-auth: operator "${operator}" is not supported`)
     ;(connector === 'OR' ? or : and).push({
-      [field]: op ? { [op]: value } : value,
+      [field]: operator === 'eq' ? value : { [OPERATORS[operator]]: value },
     })
   }
   return { $and: or.length ? [...and, { $or: or }] : and }
