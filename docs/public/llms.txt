@@ -76,7 +76,8 @@
 - [Access Control](https://remult.dev/docs/access-control): Entity-level (allowApi*), row-level (apiPrefilter), and field-level (includeInApi, allowApiUpdate) authorization patterns.
 - [Admin UI](https://remult.dev/docs/admin-ui): Built-in /api/admin CRUD UI with entity diagram, gated by allow and configurable via the admin option.
 - [Modules](https://remult.dev/docs/modules): Modules system (3.0.6+) - bundle entities, controllers, and server code as local, library, or cloned packages.
-- [Community modules](https://remult.dev/docs/modules-community): Curated list of community modules - Better-Auth, ChangeLog, Cron, Mail.
+- [Remult modules](https://remult.dev/docs/modules-remult): Modules shipped in the remult package - Better-Auth database adapter (remult/module/better-auth), entity generation, options.
+- [Community modules](https://remult.dev/docs/modules-community): Curated list of community modules - ChangeLog, Cron, Mail.
 
 ### Escape Hatches
 - [Custom/SQL Filters](https://remult.dev/docs/custom-filter): Filter.createCustom - reusable, parameterized server-side filters callable from the frontend.
