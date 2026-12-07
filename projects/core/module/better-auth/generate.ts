@@ -2,8 +2,16 @@ import type { BetterAuthDBSchema, DBFieldAttribute } from 'better-auth/db'
 
 const REGEX_BLOCK_COMMENT = /\/\*.*\*\/\s*/
 
-// never sent over the remult api, not even to an admin
-const SECRET = ['token', 'password', 'accessToken', 'refreshToken', 'idToken']
+// never sent over the remult api, not even to an admin (verification identifier holds reset tokens)
+const SECRET = [
+  'token',
+  'password',
+  'accessToken',
+  'refreshToken',
+  'idToken',
+  'identifier',
+  'value',
+]
 const READ_ONLY = [
   'createdAt',
   'updatedAt',
@@ -12,6 +20,7 @@ const READ_ONLY = [
   'providerId',
   'accessToken',
   'refreshToken',
+  'idToken',
   'password',
 ]
 // a signed in user reads these of the other users, the rest is for the admin

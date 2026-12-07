@@ -143,7 +143,11 @@ export class Account {
   })
   refreshToken = "";
 
-  @Fields.string({ required: false, includeInApi: false })
+  @Fields.string({
+    required: false,
+    allowApiUpdate: false,
+    includeInApi: false,
+  })
   idToken = "";
 
   @Fields.date({ required: false })
@@ -184,10 +188,10 @@ export class Verification {
   })
   id = "";
 
-  @Fields.string({ required: true })
+  @Fields.string({ required: true, includeInApi: false })
   identifier = "";
 
-  @Fields.string({ required: true })
+  @Fields.string({ required: true, includeInApi: false })
   value = "";
 
   @Fields.date({ required: true })

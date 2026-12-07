@@ -99,11 +99,14 @@ describe('better-auth generated schema', () => {
   })
 
   test('secrets stay out of the api', async () => {
-    const { Session, Account } = await generateEntities(false)
+    const { Session, Account, Verification } = await generateEntities(false)
     const remult = new Remult(new InMemoryDataProvider())
+    remult.user = { id: '1', roles: ['Auth.Admin'] }
     const inApi = (entity: ClassType<unknown>, field: string) =>
       remult.repo(entity).metadata.fields.find(field).includedInApi()
     expect(inApi(Session, 'token')).toBe(false)
+    expect(inApi(Verification, 'identifier')).toBe(false)
+    expect(inApi(Verification, 'value')).toBe(false)
     for (const field of ['password', 'accessToken', 'refreshToken', 'idToken'])
       expect(inApi(Account, field)).toBe(false)
     expect(inApi(Account, 'providerId')).toBe(true)
