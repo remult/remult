@@ -18,6 +18,7 @@
     captionOf,
     onapply,
     onremove,
+    loadCounts,
   }: {
     field: FieldUIInfo
     chip: FilterChip
@@ -25,6 +26,7 @@
     captionOf: (id: unknown) => unknown
     onapply: (chip: FilterChip) => void
     onremove: () => void
+    loadCounts?: () => Promise<Map<unknown, number>>
   } = $props()
 
   let open = $state(false)
@@ -57,6 +59,7 @@
         {chip}
         {label}
         {captionOf}
+        {loadCounts}
         onapply={(c) => {
           open = false
           onapply(c)

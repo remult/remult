@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { chipsToWhere, operatorsFor } from './filter-model.js'
+import { chipsToWhere, facetWhere, operatorsFor } from './filter-model.js'
 import { field } from './fixtures.js'
 
 const fields = [
@@ -18,6 +18,14 @@ describe('operatorsFor', () => {
     const ops = operatorsFor(fields[0])
     expect(ops).toContain('contains')
     expect(ops).not.toContain('empty')
+  })
+  it('plain string starts with contains', () => {
+    expect(operatorsFor(fields[0])).toEqual([
+      'contains',
+      'startsWith',
+      'eq',
+      'ne',
+    ])
   })
   it('nullable date has between and empty', () => {
     const ops = operatorsFor(fields[3])
@@ -125,5 +133,20 @@ describe('chipsToWhere', () => {
         fields,
       ),
     ).toEqual({ age: { $gt: 1, $lt: 9 }, name: { $contains: 'x' } })
+  })
+})
+
+describe('facetWhere', () => {
+  it('drops chips on the faceted field only', () => {
+    expect(
+      facetWhere(
+        [
+          { field: 'status', op: 'in', value: ['open'] },
+          { field: 'name', op: 'contains', value: 'x' },
+        ],
+        fields,
+        'status',
+      ),
+    ).toEqual({ name: { $contains: 'x' } })
   })
 })

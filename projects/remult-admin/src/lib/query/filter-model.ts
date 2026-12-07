@@ -54,7 +54,7 @@ export function operatorsFor(field: FieldUIInfo): FilterOp[] {
   else if (field.type === 'date')
     ops = ['eq', 'gt', 'gte', 'lt', 'lte', 'between']
   else if (field.type === 'json') ops = []
-  else ops = ['eq', 'ne', 'contains', 'startsWith']
+  else ops = ['contains', 'startsWith', 'eq', 'ne']
   return field.allowNull ? [...ops, 'empty', 'notEmpty'] : ops
 }
 
@@ -150,4 +150,16 @@ export function chipsToWhere(
     else extra.push(part)
   }
   return extra.length ? { $and: [where, ...extra] } : where
+}
+
+/** The other chips' where: what a field's value counts are taken under. */
+export function facetWhere(
+  chips: FilterChip[],
+  fields: FieldUIInfo[],
+  fieldKey: string,
+): EntityFilter<any> {
+  return chipsToWhere(
+    chips.filter((c) => c.field !== fieldKey),
+    fields,
+  )
 }
