@@ -11,6 +11,7 @@ All notable changes to this project will be documented in this file.
 - In memory, `$gt`, `$gte`, `$lt` and `$lte` no longer match NULL ([#1079](https://github.com/remult/remult/pull/1079) by @jycouet).
 - On a nullable column, `null` is a value in `$in`, `$nin` and `$ne` ([#1085](https://github.com/remult/remult/issues/1085), [#1089](https://github.com/remult/remult/pull/1089)). `{ n: { $in: [null] } }` returns the null rows on every database. `{ n: { $nin: [1] } }` and `{ n: { $ne: 1 } }` return them too. SQL used to drop those rows (`in (null)`, `<>`).
 - `aggregate` / `groupBy`: `avg`, `min` and `max` are `null` when there is no value (no rows, or all NULL), and typed `| null`. SQL returned `0`, in memory `NaN` / `undefined` ([#1098](https://github.com/remult/remult/issues/1098), [#1100](https://github.com/remult/remult/pull/1100) by @EnesSoydan).
+- An included `toOne` whose target row is missing loads as `null` instead of `undefined` (`field`/`fields` relations; an own-column `toOne` already returned `null`). `undefined` now always means "not included". Code that checks `=== undefined` for a missing target should use `== null` or `?.`, and `JSON.stringify` now writes `"customer": null`. The FK keeps its value, including when the row is copied into `update(id, { ...row })`. With `typedInclude` on, a relation declared `| null` loads as `X | null`.
 
 ### Added
 
@@ -28,6 +29,7 @@ All notable changes to this project will be documented in this file.
 - `BackendMethod.serializer`: send every backend method's arguments and return value through `args` and `result` (for example superjson). Set it in a file both sides import. Each function receives the calling `Remult` and the `@BackendMethod` options, and may return a promise. `paramTypes` still runs first. With no serializer set, the wire is unchanged ([docs](https://remult.dev/docs/backendMethods#serializing-arguments-and-return-values), [#1068](https://github.com/remult/remult/pull/1068) by @AndrewSouthpaw).
 - `Remult.batchRefChanges`: wrap Remult's own writes to several fields of one row so a reactive library notifies once (`runInAction` for MobX). `loadDataFrom` writes the plain fields in one batch, then loads lookups ([#1106](https://github.com/remult/remult/pull/1106) by @AndrewSouthpaw).
 - `allowDefaultRemult_FOR_TESTS_ONLY()` (`remult/async-hooks`): in tests, `remult` outside a request falls back to the default instance instead of throwing ([#1084](https://github.com/remult/remult/pull/1084) by @AndrewSouthpaw).
+- Opt-in typed `include` results ([#1053](https://github.com/remult/remult/pull/1053) re-landed). Turn on with `declare module 'remult' { interface RemultTypeConfig { typedInclude: true } }`; then a literal `include` types its relations as loaded in `find`, `findFirst`, `findOne`, `findId`, `*OrThrow`, `query` and `liveQuery` results, so `task.category.name` needs no `?.`. Off by default, so existing code is unchanged. Exports `Loaded<T, include>` and `RemultTypeConfig`. Planned to become the default in the next major.
 
 ### Changed
 
