@@ -120,6 +120,11 @@ export class DataApi<T = unknown> {
     request: DataApiRequest,
     body: any,
   ) {
+    // a matching row is returned as is
+    if (!this.repository.metadata.apiReadAllowed) {
+      response.forbidden()
+      return
+    }
     return await doTransaction(this.remult, async () => {
       let result: any[] = []
       for (const item of body) {

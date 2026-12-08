@@ -38,7 +38,14 @@ class Task {
   @Fields.string() title = ''
 }
 
-const entities = [Note, Task]
+// write-only: a contact form, a sign-up list
+@Entity<Contact>('contacts', { allowApiRead: false, allowApiInsert: true })
+class Contact {
+  @Fields.string() email = ''
+  @Fields.string() phone = ''
+}
+
+const entities = [Note, Task, Contact]
 
 const providers: [string, () => DataProvider][] = [
   ['memory', () => new InMemoryDataProvider()],
@@ -103,6 +110,8 @@ describe.sequential.each(providers)('data api checks (%s)', (_, makeDp) => {
         await repo(Note).deleteMany({ where: 'all' })
         await repo(Task).deleteMany({ where: 'all' })
         await repo(Task).insert({ id: 'b1', owner: 'bob', title: 'bob task' })
+        await repo(Contact).deleteMany({ where: 'all' })
+        await repo(Contact).insert({ email: 'bob@x.io', phone: '+33 6 12' })
         await repo(Note).insert([
           { id: 'a1', owner: 'alice', title: 'alice note' },
           { id: 'b1', owner: 'bob', title: 'bob note' },
@@ -147,5 +156,22 @@ describe.sequential.each(providers)('data api checks (%s)', (_, makeDp) => {
     })
     const own = await call('PUT', '/tasks/b1', 'bob', { title: 'renamed' })
     expect(own.status).toBe(200)
+  })
+
+  it('upsertMany needs allowApiRead', async () => {
+    expect((await call('GET', '/contacts', undefined)).status).toBe(403)
+    const r = await call('POST', '/contacts?__action=upsertMany', undefined, [
+      { where: { 'email.contains': '@' } },
+    ])
+    expect(r.status).toBe(403)
+    expect(JSON.stringify(r.data)).not.toContain('+33')
+  })
+
+  it('upsertMany still works on a readable entity', async () => {
+    const r = await call('POST', '/notes?__action=upsertMany', 'alice', [
+      { where: { id: 'a1' }, set: { title: 'upserted' } },
+    ])
+    expect(r.status).toBe(200)
+    expect(r.data).toMatchObject([{ id: 'a1', title: 'upserted' }])
   })
 })
