@@ -1,0 +1,122 @@
+import express from 'express'
+import Database from 'better-sqlite3'
+import type { AddressInfo } from 'node:net'
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { remultApi } from '../../core/remult-express.js'
+import { BetterSqlite3DataProvider } from '../../core/remult-better-sqlite3.js'
+import {
+  Allow,
+  Entity,
+  Fields,
+  InMemoryDataProvider,
+  SqlDatabase,
+  remult,
+  repo,
+  withRemult,
+  type DataProvider,
+} from '../../core/index.js'
+import { RemultAsyncLocalStorage } from '../../core/src/context.js'
+
+@Entity<Note>('notes', {
+  allowApiCrud: Allow.authenticated,
+  apiPrefilter: () => ({ owner: remult.user!.id }),
+})
+class Note {
+  @Fields.string() id = ''
+  @Fields.string() owner = ''
+  @Fields.string() title = ''
+}
+
+const entities = [Note]
+
+const providers: [string, () => DataProvider][] = [
+  ['memory', () => new InMemoryDataProvider()],
+  [
+    'sqlite',
+    () =>
+      new SqlDatabase(new BetterSqlite3DataProvider(new Database(':memory:'))),
+  ],
+]
+
+describe.sequential.each(providers)('data api checks (%s)', (_, makeDp) => {
+  let base = ''
+  let close = async () => {}
+  let dp: DataProvider
+
+  beforeAll(async () => {
+    dp = makeDp()
+    const api = remultApi({
+      entities,
+      dataProvider: dp,
+      ensureSchema: true,
+      getUser: async (req) => {
+        const id = req.headers['x-user'] as string | undefined
+        return id ? { id } : undefined
+      },
+    })
+    const app = express()
+    app.use(api)
+    await new Promise<void>((res) => {
+      const server = app.listen(0, () => res())
+      base = `http://127.0.0.1:${(server.address() as AddressInfo).port}/api`
+      close = () => new Promise((r) => server.close(() => r()))
+    })
+  })
+  afterAll(async () => {
+    RemultAsyncLocalStorage.disable()
+    await close()
+  })
+
+  async function call(
+    method: string,
+    path: string,
+    user: string | undefined,
+    body?: unknown,
+  ) {
+    const res = await fetch(base + path, {
+      method,
+      headers: {
+        'content-type': 'application/json',
+        ...(user ? { 'x-user': user } : {}),
+      },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    })
+    const text = await res.text()
+    return { status: res.status, data: text ? JSON.parse(text) : undefined }
+  }
+
+  beforeEach(async () => {
+    await withRemult(
+      async () => {
+        await dp.ensureSchema?.(entities.map((e) => repo(e as any).metadata))
+        await repo(Note).deleteMany({ where: 'all' })
+        await repo(Note).insert([
+          { id: 'a1', owner: 'alice', title: 'alice note' },
+          { id: 'b1', owner: 'bob', title: 'bob note' },
+          { id: 'b2', owner: 'bob', title: 'bob note 2' },
+        ])
+      },
+      { dataProvider: dp },
+    )
+  })
+
+  const bobTitles = async () =>
+    (await call('GET', '/notes', 'bob')).data.map((x: any) => x.title)
+
+  it('deleteMany where "all" keeps the apiPrefilter', async () => {
+    const r = await call('POST', '/notes?__action=deleteMany', 'alice', {
+      where: 'all',
+    })
+    expect(r).toEqual({ status: 200, data: { deleted: 1 } })
+    expect(await bobTitles()).toEqual(['bob note', 'bob note 2'])
+  })
+
+  it('updateMany where "all" keeps the apiPrefilter', async () => {
+    const r = await call('POST', '/notes?__action=updateMany', 'alice', {
+      where: 'all',
+      set: { title: 'new' },
+    })
+    expect(r).toEqual({ status: 200, data: { updated: 1 } })
+    expect(await bobTitles()).toEqual(['bob note', 'bob note 2'])
+  })
+})

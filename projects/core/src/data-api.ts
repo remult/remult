@@ -220,11 +220,11 @@ export class DataApi<T = unknown> {
     body: any,
     request: DataApiRequest,
   ) {
-    let where: EntityFilter<any> | undefined = undefined
-    if (body?.where !== 'all') {
-      where = await this.buildWhere(request, body)
-      Filter.throwErrorIfFilterIsEmpty(where, 'deleteMany')
-    }
+    // 'all' skips the client filter, never the apiPrefilter
+    if (body?.where === 'all')
+      return await this.buildWhere(undefined!, undefined)
+    const where = await this.buildWhere(request, body)
+    Filter.throwErrorIfFilterIsEmpty(where, 'deleteMany')
     return where
   }
 
