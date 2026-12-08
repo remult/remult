@@ -36,7 +36,6 @@ All notable changes to this project will be documented in this file.
 
 ### Fixed
 
-- A single DELETE, PUT or object POST runs in one transaction with what its `saving`, `saved` and `deleting` hooks write, like `deleteMany`, `updateMany` and `insertMany` already do. A `saved` hook that throws now undoes the save ([#1113](https://github.com/remult/remult/pull/1113) by @AndrewSouthpaw).
 - `repo.metadata.apiInsertAllowed()` follows `allowApiInsert` (it checked `allowApiUpdate`) ([#1101](https://github.com/remult/remult/pull/1101) by @jycouet).
 - Admin no longer hides fields whose `allowApiUpdate` rule needs the row, they show read only ([#1102](https://github.com/remult/remult/pull/1102) by @jycouet).
 - In memory and JSON, `$contains`, `$notContains`, `$startsWith` and `$endsWith` treat `''` as a value. `{ $notContains: 'milk' }` now returns the empty-string row, as SQL does. NULL still does not match ([#1091](https://github.com/remult/remult/issues/1091), [#1092](https://github.com/remult/remult/pull/1092) by @EnesSoydan).
