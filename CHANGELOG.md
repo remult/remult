@@ -36,9 +36,6 @@ All notable changes to this project will be documented in this file.
 
 ### Fixed
 
-- `deleteMany` and `updateMany` with `where: 'all'` over the API keep the entity's `apiPrefilter` ([#1116](https://github.com/remult/remult/pull/1116) by @jycouet).
-- An API update checks a row `allowApiUpdate` on the stored row too, before the body is applied, so the body can't rewrite the fields the rule reads (`owner` in the access-control docs example) ([#1116](https://github.com/remult/remult/pull/1116) by @jycouet).
-- `upsertMany` over the API needs `allowApiRead`, as it returns the matching row ([#1116](https://github.com/remult/remult/pull/1116) by @jycouet).
 - An instance `@BackendMethod` takes no fields from the client when the entity refuses the API update, so it runs on the stored row ([#1112](https://github.com/remult/remult/pull/1112) by @AndrewSouthpaw).
 - `repo.metadata.apiInsertAllowed()` follows `allowApiInsert` (it checked `allowApiUpdate`) ([#1101](https://github.com/remult/remult/pull/1101) by @jycouet).
 - Admin no longer hides fields whose `allowApiUpdate` rule needs the row, they show read only ([#1102](https://github.com/remult/remult/pull/1102) by @jycouet).
