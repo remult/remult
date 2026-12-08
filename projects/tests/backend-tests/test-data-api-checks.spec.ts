@@ -27,7 +27,18 @@ class Note {
   @Fields.string() title = ''
 }
 
-const entities = [Note]
+// docs/access-control.md "Authorization on Specific Rows"
+@Entity<Task>('tasks', {
+  allowApiRead: true,
+  allowApiUpdate: (task) => task!.owner == remult.user?.id,
+})
+class Task {
+  @Fields.string() id = ''
+  @Fields.string() owner = ''
+  @Fields.string() title = ''
+}
+
+const entities = [Note, Task]
 
 const providers: [string, () => DataProvider][] = [
   ['memory', () => new InMemoryDataProvider()],
@@ -90,6 +101,8 @@ describe.sequential.each(providers)('data api checks (%s)', (_, makeDp) => {
       async () => {
         await dp.ensureSchema?.(entities.map((e) => repo(e as any).metadata))
         await repo(Note).deleteMany({ where: 'all' })
+        await repo(Task).deleteMany({ where: 'all' })
+        await repo(Task).insert({ id: 'b1', owner: 'bob', title: 'bob task' })
         await repo(Note).insert([
           { id: 'a1', owner: 'alice', title: 'alice note' },
           { id: 'b1', owner: 'bob', title: 'bob note' },
@@ -118,5 +131,21 @@ describe.sequential.each(providers)('data api checks (%s)', (_, makeDp) => {
     })
     expect(r).toEqual({ status: 200, data: { updated: 1 } })
     expect(await bobTitles()).toEqual(['bob note', 'bob note 2'])
+  })
+
+  it('a row allowApiUpdate also checks the stored row, not only the sent one', async () => {
+    const title = await call('PUT', '/tasks/b1', 'alice', { title: 'new' })
+    expect(title.status).toBe(403)
+    const owner = await call('PUT', '/tasks/b1', 'alice', {
+      owner: 'alice',
+      title: 'new',
+    })
+    expect(owner.status).toBe(403)
+    expect((await call('GET', '/tasks/b1', 'bob')).data).toMatchObject({
+      owner: 'bob',
+      title: 'bob task',
+    })
+    const own = await call('PUT', '/tasks/b1', 'bob', { title: 'renamed' })
+    expect(own.status).toBe(200)
   })
 })

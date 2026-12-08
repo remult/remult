@@ -591,6 +591,8 @@ export class DataApi<T = unknown> {
     doNotSelect?: boolean,
   ) {
     let ref = this.repository.getEntityRef(row) as rowHelperImplementation<T>
+    // the stored row first: the body may rewrite the fields the rule reads
+    if (!ref.apiUpdateAllowed) throw new ForbiddenError()
     await ref._updateEntityBasedOnApi(body)
     if (!ref.apiUpdateAllowed) {
       throw new ForbiddenError()
