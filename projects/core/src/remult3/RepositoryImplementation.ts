@@ -1107,6 +1107,8 @@ export class RepositoryImplementation<entityType>
                         : result[0]
                       : result
                 })
+                // The find fails through the loader's own promise: a second, unhandled rejection would stop a Node process.
+                .catch(() => {})
             }
           }
         } else {
