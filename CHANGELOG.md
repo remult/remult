@@ -28,7 +28,7 @@ All notable changes to this project will be documented in this file.
 - `BackendMethod.serializer`: send every backend method's arguments and return value through `args` and `result` (for example superjson). Set it in a file both sides import. Each function receives the calling `Remult` and the `@BackendMethod` options, and may return a promise. `paramTypes` still runs first. With no serializer set, the wire is unchanged ([docs](https://remult.dev/docs/backendMethods#serializing-arguments-and-return-values), [#1068](https://github.com/remult/remult/pull/1068) by @AndrewSouthpaw).
 - `Remult.batchRefChanges`: wrap Remult's own writes to several fields of one row so a reactive library notifies once (`runInAction` for MobX). `loadDataFrom` writes the plain fields in one batch, then loads lookups ([#1106](https://github.com/remult/remult/pull/1106) by @AndrewSouthpaw).
 - `allowDefaultRemult_FOR_TESTS_ONLY()` (`remult/async-hooks`): in tests, `remult` outside a request falls back to the default instance instead of throwing ([#1084](https://github.com/remult/remult/pull/1084) by @AndrewSouthpaw).
-- `remult/module/better-auth`: `remultAdapter`, the better-auth database adapter for remult (install better-auth 1.7+ next to remult). Plural table names, `singular: true` to opt out. `auth:generate` writes the entities, `authEntities` and a `Roles_Auth.ts` beside them.
+- `remult/module/better-auth`: `remultAdapter`, the better-auth database adapter for remult (install better-auth 1.7+ next to remult). Plural table names, `singular: true` to opt out. `auth:generate` writes the entities, `authEntities` and a `Roles_Auth.ts` beside them ([#1111](https://github.com/remult/remult/pull/1111) by @jycouet).
 
 ### Changed
 
@@ -37,6 +37,7 @@ All notable changes to this project will be documented in this file.
 
 ### Fixed
 
+- REST writes now answer only after their transaction commits. Failed statements inside a transaction also roll it back correctly ([#1123](https://github.com/remult/remult/pull/1123) by @jycouet).
 - An instance `@BackendMethod` takes no fields from the client when the entity refuses the API update, so it runs on the stored row ([#1112](https://github.com/remult/remult/pull/1112) by @AndrewSouthpaw).
 - An instance `@BackendMethod` calls a function `apiPrefilter` when it loads its row, so it can't run on a row the REST API hides. A hidden row answers 404 ([#1115](https://github.com/remult/remult/pull/1115) by @AndrewSouthpaw).
 - `repo.metadata.apiInsertAllowed()` follows `allowApiInsert` (it checked `allowApiUpdate`) ([#1101](https://github.com/remult/remult/pull/1101) by @jycouet).
