@@ -4678,10 +4678,7 @@ export interface RemultFresh extends RemultServerCore<FreshRequest> {
 ## ./remult-sveltekit.js
 
 ```ts
-type Handle = (input: {
-  event: RequestEvent
-  resolve: (event: RequestEvent) => Response | Promise<Response>
-}) => Response | Promise<Response>
+type Handle = Parameters<typeof sequence>[number]
 export declare function remultApi(
   options: RemultServerOptions<RequestEvent>,
 ): RemultSveltekitServer
