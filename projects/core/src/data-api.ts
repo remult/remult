@@ -136,7 +136,10 @@ export class DataApi<T = unknown> {
         })
         if (r.length == 0) {
           result.push(
-            await this.insert({ ...item.where, ...item.set }, request),
+            await this.insertNoTransaction(
+              { ...item.where, ...item.set },
+              request,
+            ),
           )
         } else {
           if (item.set !== undefined) {
@@ -665,15 +668,14 @@ export class DataApi<T = unknown> {
   async post(body: any, req: DataApiRequest) {
     // A proxy such as RestDataProvider has no transaction, so a single row saves outside one.
     if (!Array.isArray(body) && this.remult.dataProvider.isProxy)
-      return await this.insert(body, req)
+      return await this.insertNoTransaction(body, req)
     let result: any
     await doTransaction(this.remult, async () => {
-      result = await this.insert(body, req)
+      result = await this.insertNoTransaction(body, req)
     })
     return result
   }
-  // Opens no transaction, so upsertMany can call it from inside its own.
-  private async insert(body: any, req: DataApiRequest) {
+  private async insertNoTransaction(body: any, req: DataApiRequest) {
     let options =
       req.get('_select') === 'none' ? { select: 'none' as const } : undefined
     const repository = this.currentRepository()
@@ -691,14 +693,14 @@ export class DataApi<T = unknown> {
       const items: T[] = []
       for (const item of body) items.push(await create(item))
       const inserted = await repository.insert(items, options)
-      if (options) return items.map(() => undefined)
+      if (options?.select === 'none') return items.map(() => undefined)
       return (inserted as T[]).map((row) =>
         repository.getEntityRef(row).toApiJson(),
       )
     }
     const newr = await create(body)
     await repository.getEntityRef(newr).save(options)
-    if (options) return undefined
+    if (options?.select === 'none') return undefined
     return repository.getEntityRef(newr).toApiJson()
   }
   // this.repository is bound to the provider outside doTransaction, so a row read or saved through it would skip the rollback.
