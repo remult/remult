@@ -37,6 +37,7 @@ All notable changes to this project will be documented in this file.
 
 ### Fixed
 
+- `remultApi` from `remult/remult-sveltekit` keeps its types on SvelteKit 3 (it was typed `any`).
 - An instance `@BackendMethod` takes no fields from the client when the entity refuses the API update, so it runs on the stored row ([#1112](https://github.com/remult/remult/pull/1112) by @AndrewSouthpaw).
 - An instance `@BackendMethod` calls a function `apiPrefilter` when it loads its row, so it can't run on a row the REST API hides. A hidden row answers 404 ([#1115](https://github.com/remult/remult/pull/1115) by @AndrewSouthpaw).
 - `repo.metadata.apiInsertAllowed()` follows `allowApiInsert` (it checked `allowApiUpdate`) ([#1101](https://github.com/remult/remult/pull/1101) by @jycouet).

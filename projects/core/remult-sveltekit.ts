@@ -1,4 +1,4 @@
-import type { Handle, RequestEvent, RequestHandler } from '@sveltejs/kit'
+import type { RequestEvent, RequestHandler } from '@sveltejs/kit'
 import type { ResponseRequiredForSSE } from './SseSubscriptionServer.js'
 import type {
   GenericResponse,
@@ -7,6 +7,12 @@ import type {
   RemultServer,
 } from './server/index.js'
 import { createRemultServer } from './server/index.js'
+
+// SvelteKit 3 moved `Handle` to `@sveltejs/kit/hooks`: declared here to fit both majors.
+type Handle = (input: {
+  event: RequestEvent
+  resolve: (event: RequestEvent) => Response | Promise<Response>
+}) => Response | Promise<Response>
 
 export function remultApi(
   options: RemultServerOptions<RequestEvent>,
