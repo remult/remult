@@ -14,7 +14,7 @@ The easiest way to get it is `npm init remult@latest` and pick Better-Auth.
 
 ### Setup
 
-`better-auth` (1.7+) is an optional peer dependency, install it next to `remult`.
+Install `better-auth` (1.7+) next to `remult`.
 
 ```ts
 import { betterAuth } from 'better-auth'
