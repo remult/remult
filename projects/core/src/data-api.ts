@@ -553,7 +553,7 @@ export class DataApi<T = unknown> {
               )
             else await what(r[0])
           })
-      // A proxy such as RestDataProvider has no transaction, so its writes run outside one.
+      // A proxy (RestDataProvider) can't open a transaction: the server it forwards to runs its own.
       if (transactional && !this.remult.dataProvider.isProxy)
         await doTransaction(this.remult, async () => {
           await run(this.currentRepository())
@@ -666,7 +666,7 @@ export class DataApi<T = unknown> {
   }
 
   async post(body: any, req: DataApiRequest) {
-    // A proxy such as RestDataProvider has no transaction, so a single row saves outside one.
+    // A proxy (RestDataProvider) can't open a transaction: the server it forwards to runs its own.
     if (!Array.isArray(body) && this.remult.dataProvider.isProxy)
       return await this.insertNoTransaction(body, req)
     let result: any
