@@ -240,9 +240,8 @@ export class RepositoryImplementation<entityType>
     averageFields extends NumericKeys<entityType>[] | undefined = undefined,
     minFields extends (keyof MembersOnly<entityType>)[] | undefined = undefined,
     maxFields extends (keyof MembersOnly<entityType>)[] | undefined = undefined,
-    distinctCountFields extends
-      | (keyof MembersOnly<entityType>)[]
-      | undefined = undefined,
+    distinctCountFields extends (keyof MembersOnly<entityType>)[] | undefined =
+      undefined,
   >(
     options: Omit<
       GroupByOptions<
@@ -270,16 +269,14 @@ export class RepositoryImplementation<entityType>
     return (await this.groupBy(options))[0]
   }
   async groupBy<
-    groupByFields extends
-      | (keyof MembersOnly<entityType>)[]
-      | undefined = undefined,
+    groupByFields extends (keyof MembersOnly<entityType>)[] | undefined =
+      undefined,
     sumFields extends NumericKeys<entityType>[] | undefined = undefined,
     averageFields extends NumericKeys<entityType>[] | undefined = undefined,
     minFields extends (keyof MembersOnly<entityType>)[] | undefined = undefined,
     maxFields extends (keyof MembersOnly<entityType>)[] | undefined = undefined,
-    distinctCountFields extends
-      | (keyof MembersOnly<entityType>)[]
-      | undefined = undefined,
+    distinctCountFields extends (keyof MembersOnly<entityType>)[] | undefined =
+      undefined,
   >(
     options: GroupByOptions<
       entityType,
@@ -541,8 +538,7 @@ export class RepositoryImplementation<entityType>
   ): Promise<entityType>
   async insert(
     entity:
-      | Partial<MembersOnly<entityType>>
-      | Partial<MembersOnly<entityType>>[],
+      Partial<MembersOnly<entityType>> | Partial<MembersOnly<entityType>>[],
     options?: InsertOrUpdateOptions,
   ): Promise<entityType | entityType[]> {
     if (Array.isArray(entity)) {
@@ -829,8 +825,7 @@ export class RepositoryImplementation<entityType>
   ): Promise<entityType>
   async save(
     entity:
-      | Partial<MembersOnly<entityType>>
-      | Partial<MembersOnly<entityType>>[],
+      Partial<MembersOnly<entityType>> | Partial<MembersOnly<entityType>>[],
     options?: InsertOrUpdateOptions,
   ): Promise<entityType | entityType[]> {
     if (Array.isArray(entity)) {
@@ -1249,10 +1244,7 @@ export class RepositoryImplementation<entityType>
 
   toJson(
     item:
-      | entityType
-      | entityType[]
-      | Promise<entityType>
-      | Promise<entityType[]>,
+      entityType | entityType[] | Promise<entityType> | Promise<entityType[]>,
   ): any {
     if (item === undefined || item === null) return item
     if (Array.isArray(item)) return item.map((x) => this.toJson(x))
@@ -1722,9 +1714,11 @@ abstract class rowHelperBase<T> {
           any
         >
         refImpl._subscribers = new SubscribableImp()
-        if ((ei && this.remult) || getRelationFieldInfo(col)) {
+        const rel = getRelationFieldInfo(col)
+        if ((ei && this.remult) || (rel && rel.type !== 'toMany')) {
         } else {
           let val = this.instance[col.key as keyof T]
+          const own = Object.getOwnPropertyDescriptor(this.instance, col.key)
 
           Object.defineProperty(this.instance, col.key, {
             get: () => {
@@ -1733,11 +1727,19 @@ abstract class rowHelperBase<T> {
               return val
             },
             set: (value) => {
+              if (Object.is(val, value)) return
+              if (
+                (safeSubscribers.hasSubscribers ||
+                  refImpl._subscribers!.hasSubscribers) &&
+                isSameValueObject(col, val, value)
+              )
+                return
               val = value
               safeSubscribers.reportChanged()
               refImpl._subscribers!.reportChanged()
             },
-            enumerable: true,
+            // A to-many that wasn't included has no own property and stays out of Object.keys.
+            enumerable: own ? own.enumerable : !rel,
           })
         }
       }
@@ -2197,10 +2199,9 @@ export class rowHelperImplementation<T>
             await listener.saved?.(this.instance, true)
           }
       }
-      this.repo._remult.liveQueryPublisher.itemChanged(
-        this.repo.metadata.key,
-        [{ id: this.getId(), oldId: this.getOriginalId(), deleted: false }],
-      )
+      this.repo._remult.liveQueryPublisher.itemChanged(this.repo.metadata.key, [
+        { id: this.getId(), oldId: this.getOriginalId(), deleted: false },
+      ])
       this.saveOriginalData()
       this._isNew = false
       return this.instance
@@ -2483,9 +2484,10 @@ export class controllerRefImpl<T = unknown>
   }
   fields: FieldsRef<T>
 }
-export class FieldRefImplementation<entityType, valueType>
-  implements FieldRef<entityType, valueType>
-{
+export class FieldRefImplementation<entityType, valueType> implements FieldRef<
+  entityType,
+  valueType
+> {
   constructor(
     private settings: FieldOptions,
     public metadata: FieldMetadata<valueType, entityType>,
@@ -2756,6 +2758,18 @@ export const LabelTransformer: {
 } =
   remultStatic.labelTransformer ||
   (remultStatic.labelTransformer = tempLabelTransformer)
+
+// An equal value object such as a Date notifies no subscriber and keeps the old instance.
+// Equal means the same JSON, as valueChanged() compares, so callers check for a subscriber first.
+const isSameValueObject = (col: FieldMetadata, a: unknown, b: unknown) =>
+  !getRelationFieldInfo(col) &&
+  typeof a === 'object' &&
+  a !== null &&
+  typeof b === 'object' &&
+  b !== null &&
+  JSON.stringify(col.valueConverter.toJson(a)) ===
+    JSON.stringify(col.valueConverter.toJson(b))
+
 const batchRefChanges = (changes: () => void) =>
   Remult.batchRefChanges ? Remult.batchRefChanges(changes) : changes()
 
@@ -3103,15 +3117,17 @@ export function ValueListFieldType<
     )(type)
   }
 }
-export interface ValueListFieldOptions<entityType, valueType>
-  extends FieldOptions<entityType, valueType> {
+export interface ValueListFieldOptions<
+  entityType,
+  valueType,
+> extends FieldOptions<entityType, valueType> {
   getValues?: () => valueType[]
   /** Value used when a stored id is not in the list. A value, or `(id) => value`. Only `null` and `undefined` stay `undefined`; a blank `''` uses this, which is the usual legacy column. A declared id of `''` is unaffected. @default undefined */
   unknownIdValue?: valueType | ((id: any) => valueType | undefined)
 }
-export class ValueListInfo<T extends ValueListItem>
-  implements ValueConverter<T>
-{
+export class ValueListInfo<
+  T extends ValueListItem,
+> implements ValueConverter<T> {
   static get<T extends ValueListItem>(type: ClassType<T>): ValueListInfo<T> {
     let r = typeCache.get(type)
     if (!r) {
@@ -3426,12 +3442,9 @@ export function getRepository<entityType>(
   return entity as Repository<entityType>
 }
 export type EntityMetadataOverloads<entityType = unknown> =
-  | Repository<entityType>
-  | EntityMetadata<entityType>
-  | ClassType<entityType>
+  Repository<entityType> | EntityMetadata<entityType> | ClassType<entityType>
 export type RepositoryOverloads<entityType> =
-  | Repository<entityType>
-  | ClassType<entityType>
+  Repository<entityType> | ClassType<entityType>
 
 async function promiseAll<T, Y>(
   array: T[],
