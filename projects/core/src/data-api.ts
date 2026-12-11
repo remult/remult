@@ -136,7 +136,7 @@ export class DataApi<T = unknown> {
         })
         if (r.length == 0) {
           result.push(
-            await this.insertOne({ ...item.where, ...item.set }, request),
+            await this.insert({ ...item.where, ...item.set }, request),
           )
         } else {
           if (item.set !== undefined) {
@@ -663,54 +663,42 @@ export class DataApi<T = unknown> {
   }
 
   async post(body: any, req: DataApiRequest) {
-    let options =
-      req.get('_select') === 'none' ? { select: 'none' as const } : undefined
-    if (Array.isArray(body)) {
-      let result: any[] = []
-      await doTransaction(this.remult, async () => {
-        const repository = this.currentRepository()
-        const items: T[] = []
-        for (const item of body) {
-          let newr = repository.create()
-          await (
-            repository.getEntityRef(newr) as rowHelperImplementation<T>
-          )._updateEntityBasedOnApi(item)
-          if (!repository.getEntityRef(newr).apiInsertAllowed) {
-            throw new ForbiddenError()
-          }
-          items.push(newr)
-        }
-        const inserted = await repository.insert(items, options)
-        if (options?.select === 'none') result = items.map(() => undefined)
-        else
-          result = (inserted as T[]).map((row) =>
-            repository.getEntityRef(row).toApiJson(),
-          )
-      })
-      return result
-    } else if (this.remult.dataProvider.isProxy)
-      return await this.insertOne(body, req)
-    else {
-      let inserted: any
-      await doTransaction(this.remult, async () => {
-        inserted = await this.insertOne(body, req)
-      })
-      return inserted
-    }
+    // A proxy such as RestDataProvider has no transaction, so a single row saves outside one.
+    if (!Array.isArray(body) && this.remult.dataProvider.isProxy)
+      return await this.insert(body, req)
+    let result: any
+    await doTransaction(this.remult, async () => {
+      result = await this.insert(body, req)
+    })
+    return result
   }
-  private async insertOne(what: any, req: DataApiRequest) {
+  // Opens no transaction, so upsertMany can call it from inside its own.
+  private async insert(body: any, req: DataApiRequest) {
     let options =
       req.get('_select') === 'none' ? { select: 'none' as const } : undefined
     const repository = this.currentRepository()
-    let newr = repository.create()
-    await (
-      repository.getEntityRef(newr) as rowHelperImplementation<T>
-    )._updateEntityBasedOnApi(what)
-    if (!repository.getEntityRef(newr).apiInsertAllowed) {
-      throw new ForbiddenError()
+    const create = async (what: any) => {
+      let newr = repository.create()
+      await (
+        repository.getEntityRef(newr) as rowHelperImplementation<T>
+      )._updateEntityBasedOnApi(what)
+      if (!repository.getEntityRef(newr).apiInsertAllowed) {
+        throw new ForbiddenError()
+      }
+      return newr
     }
+    if (Array.isArray(body)) {
+      const items: T[] = []
+      for (const item of body) items.push(await create(item))
+      const inserted = await repository.insert(items, options)
+      if (options) return items.map(() => undefined)
+      return (inserted as T[]).map((row) =>
+        repository.getEntityRef(row).toApiJson(),
+      )
+    }
+    const newr = await create(body)
     await repository.getEntityRef(newr).save(options)
-    if (options?.select === 'none') return undefined
+    if (options) return undefined
     return repository.getEntityRef(newr).toApiJson()
   }
   // this.repository is bound to the provider outside doTransaction, so a row read or saved through it would skip the rollback.
