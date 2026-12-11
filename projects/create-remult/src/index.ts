@@ -349,8 +349,8 @@ async function init() {
     pkg.name = packageName || getProjectName();
     pkg.dependencies = sortObject({
       ...pkg.dependencies,
-      remult: "latest",
-      // remult: "3.1.0-next.1",
+      // remult/module/better-auth ships from 3.5.0-next.8
+      remult: "^3.5.0-next.8",
       ...db.dependencies,
       ...safeServer.dependencies,
       ...authInfo?.dependencies?.(safeServerName),
