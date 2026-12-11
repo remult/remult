@@ -5486,6 +5486,12 @@ type RequestHandler = (event: RequestEvent) => Promise<Response>
 ## ./module/better-auth/index.js
 
 ```ts
+export declare function remultAdapter({
+  authEntities,
+  singular,
+  dataProvider,
+  debugLogs,
+}: RemultAdapterOptions): AdapterFactory<BetterAuthOptions>
 export interface RemultAdapterOptions {
   /** Entities written by `auth:generate` (better-auth CLI). `{}` until they exist. */
   authEntities: Record<string, ClassType<unknown>>
@@ -5504,11 +5510,4 @@ export interface RemultAdapterOptions {
 }
 //[ ] ClassType from ../../classType.js is not exported
 //[ ] DataProvider from ../../src/data-interfaces.js is not exported
-/** @example betterAuth({ database: remultAdapter({ authEntities }) }) */
-export declare function remultAdapter({
-  authEntities,
-  singular,
-  dataProvider,
-  debugLogs,
-}: RemultAdapterOptions): AdapterFactory<BetterAuthOptions>
 ```
