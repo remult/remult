@@ -1097,6 +1097,67 @@ export function commonDbTests(
       console.error = originalConsoleError
     },
   )
+  describe.skipIf(options?.excludeTransactions)('api transactions', () => {
+    const failsOnSecond = entity(
+      'api_transactions',
+      { id: Fields.integer(), name: Fields.string() },
+      {
+        allowApiCrud: true,
+        saved: (x) => {
+          if (x.id == 2 && x.name == 'fail') throw new Error('fail')
+        },
+      },
+    )
+    it('upsert inserts a missing row', async () => {
+      const r = await createEntity(failsOnSecond)
+      const t = new TestDataApiResponse()
+      const d = new Done()
+      t.success = (data) => {
+        expect(data).toEqual([{ id: 1, name: 'noam' }])
+        d.ok()
+      }
+      await new DataApi(r, getRemult()).upsertMany(
+        t,
+        new TestDataApiRequest(),
+        [{ where: { id: 1 }, set: { name: 'noam' } }],
+      )
+      d.test()
+      expect(await r.count()).toBe(1)
+    })
+    it('update many rolls back when a later row fails', async () => {
+      const r = await createEntity(failsOnSecond)
+      await r.insert([
+        { id: 1, name: 'noam' },
+        { id: 2, name: 'yael' },
+      ])
+      const t = new TestDataApiResponse()
+      const d = new Done()
+      t.error = (err: any) => {
+        expect(err.message).toBe('fail')
+        d.ok()
+      }
+      await new DataApi(r, getRemult()).updateManyImplementation(
+        t,
+        new TestDataApiRequest(),
+        { where: 'all', set: { name: 'fail' } },
+      )
+      d.test()
+      expect(await r.count({ name: 'fail' })).toBe(0)
+    })
+    it('post of an array inserts nothing when a row fails', async () => {
+      const r = await createEntity(failsOnSecond)
+      await expect(
+        new DataApi(r, getRemult()).post(
+          [
+            { id: 1, name: 'fail' },
+            { id: 2, name: 'fail' },
+          ],
+          new TestDataApiRequest(),
+        ),
+      ).rejects.toThrow('fail')
+      expect(await r.count()).toBe(0)
+    })
+  })
 
   it('test date', async () => {
     const e = class {
