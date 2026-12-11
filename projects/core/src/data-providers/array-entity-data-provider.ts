@@ -255,6 +255,8 @@ export class ArrayEntityDataProvider implements EntityDataProvider {
         })
       }
       if (options.orderBy) {
+        if (options.orderBy.Segments.some((s) => s.path || s.count))
+          throw new Error("This data provider can't order by a related field")
         rows = rows.sort((a: any, b: any) => {
           return options.orderBy!.compare(a, b, dbNames.$dbNameOf)
         })

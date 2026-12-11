@@ -22,6 +22,7 @@ import type {
 } from '../filter/filter-consumer-bridge-to-sql-request.js'
 import {
   FilterConsumerBridgeToSqlRequest,
+  dbNamesOf,
   dbNamesOfWithForceSqlExpression,
   isDbReadonly,
   toDbSql,
@@ -55,6 +56,7 @@ import {
 import type { NativeNullSort, SortSegment } from '../sort.js'
 import { NullSort, Sort } from '../sort.js'
 import { fromDbColumn, toDbColumn } from '../valueConverters.js'
+import { getRelationFieldInfo } from '../remult3/relationInfoMember.js'
 import { getRepositoryInternals } from '../remult3/repository-internals.js'
 import type {
   CanBuildMigrations,
@@ -926,11 +928,11 @@ export async function buildFindSql(
         } else select += ', '
 
         select += orderBySql(
-          c.field.options.sqlExpression
+          c.field.options.sqlExpression && !c.path && !c.count && !c.nulls
             ? c.field.key
-            : await e.$dbNameOf(c.field),
+            : await sortExpressionSql(entity, e, r, c),
           c.isDescending,
-          c.field.allowNull,
+          c.field.allowNull && !c.nulls,
           nativeNullSort,
         )
       }
@@ -951,6 +953,69 @@ export async function buildFindSql(
       return resultRow(colKeys, valueAt, jsonColumnStorage)
     },
   }
+}
+
+// The CASE puts nulls first or last on every database, where NULLS FIRST is Postgres-only.
+async function sortExpressionSql(
+  entity: EntityMetadata,
+  e: EntityDbNamesBase,
+  r: SqlCommandWithParameters,
+  c: SortSegment,
+) {
+  const expr =
+    c.path || c.count
+      ? await relatedSortSql(entity, e, r, c)
+      : await e.$dbNameOf(c.field)
+  if (!c.nulls) return expr
+  return `case when ${expr} is null then 0 else 1 end${c.nulls === 'last' ? ' desc' : ''}, ${expr}`
+}
+
+// One scalar subquery per hop, like Prisma's left join: a missing related row gives null, and a to-one never adds rows. Each hop gets its own alias, so a self relation can't match its own table, and keeps the related entity's backendPrefilter, so the sort sees the rows a find would load.
+async function relatedSortSql(
+  entity: EntityMetadata,
+  e: EntityDbNamesBase,
+  r: SqlCommandWithParameters,
+  segment: SortSegment,
+) {
+  const qualify = (field: FieldMetadata) =>
+    field.options.sqlExpression
+      ? e.$dbNameOf(field)
+      : e.$entityName + '.' + e.$dbNameOf(field)
+  let nameOf = (key: string) => qualify(entity.fields.find(key))
+  const hops: string[] = []
+  for (const [i, relField] of [
+    ...(segment.path ?? []),
+    ...(segment.count ? [segment.field] : []),
+  ].entries()) {
+    const rel = getRelationFieldInfo(relField)!
+    const alias = 'sort_' + i
+    const to = await dbNamesOf(rel.toRepo.metadata, {
+      wrapIdentifier: e.wrapIdentifier,
+      tableName: alias,
+    })
+    const { fields } = rel.getFields()
+    const on = Object.entries(fields).map(
+      ([toKey, fromKey]) => `${to.$dbNameOf(toKey)} = ${nameOf(fromKey)}`,
+    )
+    const prefilter = rel.toRepo.metadata.options.backendPrefilter
+    if (prefilter) {
+      const where = await SqlDatabase.filterToRaw(
+        rel.toRepo,
+        await Filter.resolve(prefilter),
+        r,
+        to,
+      )
+      if (where) on.push(`(${where})`)
+    }
+    hops.push(
+      `from ${to.$entityName} as ${e.wrapIdentifier(alias)} where ${on.join(' and ')}`,
+    )
+    nameOf = (key) => to.$dbNameOf(key)
+  }
+  return hops.reduceRight(
+    (inner, hop) => `(select ${inner} ${hop})`,
+    segment.count ? 'count(*)' : nameOf(segment.field.key),
+  )
 }
 
 async function selectColumns(

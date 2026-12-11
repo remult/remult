@@ -294,6 +294,10 @@ class MongoEntityDataProvider implements EntityDataProvider {
       }
     }
     if (options.orderBy) {
+      if (options.orderBy.Segments.some((s) => s.path || s.count || s.nulls))
+        throw new Error(
+          "This data provider can't order by a related field or place nulls",
+        )
       warnIfNullSortIgnored()
       op.sort = {}
       for (const s of options.orderBy.Segments) {
