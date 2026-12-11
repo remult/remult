@@ -1025,7 +1025,7 @@ describe('test api loading stuff', () => {
     c.dataProvider = mem
     let fetches: string[] = []
     c.dataProvider = {
-      transaction: undefined!,
+      transaction: (action) => action(c.dataProvider),
       getEntityDataProvider: (e) => {
         let r = mem.getEntityDataProvider(e)
         return {
@@ -1064,7 +1064,7 @@ describe('test api loading stuff', () => {
     c.dataProvider = mem
     let fetches: string[] = []
     c.dataProvider = {
-      transaction: undefined!,
+      transaction: (action) => action(c.dataProvider),
       getEntityDataProvider: (e) => {
         let r = mem.getEntityDataProvider(e)
         return {
