@@ -3981,6 +3981,7 @@ export type RemultNextServer = RemultServerCore<NextApiRequest> &
 ## ./async-hooks.js
 
 ```ts
+export declare function allowDefaultRemult_FOR_TESTS_ONLY(allow?: boolean): void
 export declare function initAsyncHooks(): void
 ```
 
@@ -5480,4 +5481,34 @@ export type RemultSolidStartServer = RemultServerCore<RequestEvent> & {
 }
 //[ ] RemultServerCore from ./server/index.js is not exported
 type RequestHandler = (event: RequestEvent) => Promise<Response>
+```
+
+## ./module/better-auth/index.js
+
+```ts
+export interface RemultAdapterOptions {
+  /** Entities written by `auth:generate` (better-auth CLI). `{}` until they exist. */
+  authEntities: Record<string, ClassType<unknown>>
+  /** Singular table names (`user`, `session`, ...). @default false */
+  singular?: boolean
+  /**
+   * Data provider of your remult api. Without it the default one is used,
+   * which may not be ready yet when better-auth starts before your api.
+   */
+  dataProvider?:
+    | DataProvider
+    | Promise<DataProvider>
+    | (() => Promise<DataProvider | undefined>)
+  /** @default false */
+  debugLogs?: DBAdapterDebugLogOption
+}
+//[ ] ClassType from ../../classType.js is not exported
+//[ ] DataProvider from ../../src/data-interfaces.js is not exported
+/** @example betterAuth({ database: remultAdapter({ authEntities }) }) */
+export declare function remultAdapter({
+  authEntities,
+  singular,
+  dataProvider,
+  debugLogs,
+}: RemultAdapterOptions): AdapterFactory<BetterAuthOptions>
 ```

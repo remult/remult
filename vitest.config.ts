@@ -3,7 +3,18 @@ import { defineConfig } from 'vitest/config'
 
 config()
 
+const REGEX_BETTER_AUTH_ADAPTERS = /^better-auth\/adapters$/
+
 export default defineConfig({
+  resolve: {
+    // see tsconfig.json paths
+    alias: [
+      {
+        find: REGEX_BETTER_AUTH_ADAPTERS,
+        replacement: '@better-auth/core/db/adapter',
+      },
+    ],
+  },
   test: {
     // threads: false,
     fileParallelism: false,

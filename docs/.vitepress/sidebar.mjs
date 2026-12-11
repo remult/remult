@@ -299,6 +299,10 @@ export const sidebar = tutorials.reduce(
             collapsed: true,
             items: [
               {
+                text: 'Remult modules',
+                link: '/docs/modules-remult',
+              },
+              {
                 text: 'Community modules',
                 link: '/docs/modules-community',
               },

@@ -10,6 +10,7 @@ export const svelteKit: Framework = {
   name: "sveltekit",
   display: "SvelteKit",
   url: "https://kit.svelte.dev/",
+  devUrl: "http://localhost:5173",
   componentFileSuffix: ".svelte",
   serverInfo: {
     name: "sveltekit",
