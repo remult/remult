@@ -1593,23 +1593,60 @@ describe('rest call use url get or fallback to post', () => {
 describe('column validation', () => {
   it('validation clears on reset', () => {
     let c = new Remult().repo(newCategories).create()
-    expect(c._.hasErrors()).toBe(true)
+    expect(c._.hasErrors()).toBe(false)
     c._.fields.id.error = 'x'
     expect(c._.fields.id.error).toBe('x')
-    expect(c._.hasErrors()).toBe(false)
+    expect(c._.hasErrors()).toBe(true)
     c._.undoChanges()
     expect(c._.fields.id.error).toBe(undefined)
-    expect(c._.hasErrors()).toBe(true)
+    expect(c._.hasErrors()).toBe(false)
   })
   it('validation clears on change', () => {
     let c = new Remult().repo(newCategories).create()
-    expect(c._.hasErrors()).toBe(true)
-    c._.fields.id.error = 'x'
     expect(c._.hasErrors()).toBe(false)
+    c._.fields.id.error = 'x'
+    expect(c._.hasErrors()).toBe(true)
     expect(c._.fields.id.error).toBe('x')
     c.id = 1
     //expect(c._.isValid()).toBe(true);
     //expect(c._.columns.id.error).toBe(undefined);
+  })
+})
+
+describe('hasErrors', () => {
+  @Entity('hasErrorsNotes')
+  class Note {
+    @Fields.integer()
+    id = 0
+    @Fields.string({
+      validate: (_, f) => f.value.trim() != '' || 'Enter a note',
+    })
+    text = ''
+  }
+  const notes = () => new Remult(new InMemoryDataProvider()).repo(Note)
+
+  it('is false for a model with no errors', () => {
+    expect(getEntityRef(notes().create({ id: 1, text: 'a' })).hasErrors()).toBe(
+      false,
+    )
+  })
+  it('is true once a field has an error', async () => {
+    const note = notes().create({ id: 1, text: ' ' })
+    await expect(getEntityRef(note).save()).rejects.toThrow()
+    expect(getEntityRef(note).hasErrors()).toBe(true)
+  })
+  it('still saves a valid model', async () => {
+    const note = await notes().insert({ id: 1, text: 'a' })
+    expect(getEntityRef(note).hasErrors()).toBe(false)
+  })
+  it('validate returns the errors of an invalid model only', async () => {
+    const repo = notes()
+    expect(
+      await getEntityRef(repo.create({ id: 1, text: ' ' })).validate(),
+    ).toMatchObject({ modelState: { text: 'Enter a note' } })
+    expect(
+      await getEntityRef(repo.create({ id: 2, text: 'a' })).validate(),
+    ).toBeUndefined()
   })
 })
 
