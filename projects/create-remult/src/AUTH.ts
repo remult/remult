@@ -37,28 +37,21 @@ export const Auths: Record<"better-auth" | "none", AuthInfo | null> = {
       "better-auth": "1.7.29",
     }),
 
-    apiFiles: (server) => {
-      // sveltekit: dynamic env, so the list is read at runtime and not baked at build
-      const sveltekit = server.name === "sveltekit";
-      return {
-        imports: [
-          {
-            from: "../modules/auth/server/index.js",
-            imports: ["auth"],
-          },
-          ...(sveltekit
-            ? [{ from: "$env/dynamic/private", imports: ["env"] }]
-            : []),
-        ],
-        serverArguments: [
-          `modules: [
+    apiFiles: () => ({
+      imports: [
+        {
+          from: "../modules/auth/server/index.js",
+          imports: ["auth"],
+        },
+      ],
+      serverArguments: [
+        `modules: [
   auth({
-    ROLES_SUPER_ADMIN_EMAILS: ${sveltekit ? "env.ROLES_SUPER_ADMIN_EMAILS" : 'process.env["ROLES_SUPER_ADMIN_EMAILS"]'},
+    ROLES_SUPER_ADMIN_EMAILS: process.env["ROLES_SUPER_ADMIN_EMAILS"],
   }),
 ]`,
-        ],
-      };
-    },
+      ],
+    }),
 
     envVariables: (framework) => [
       {

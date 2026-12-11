@@ -17,7 +17,10 @@ import path from "path";
 import { react, writeAppTsxAndReadme } from "../frameworks/react";
 
 import { nextJs, removeJs } from "../frameworks/nextjs";
-import { adjustEnvVariablesForSveltekit } from "../frameworks/sveltekit";
+import {
+  adjustEnvVariablesForSveltekit,
+  buildEnvFile,
+} from "../frameworks/sveltekit";
 import { buildApiFile } from "../utils/buildApiFile";
 import { Auths } from "../AUTH.js";
 
@@ -84,10 +87,9 @@ describe("api file variations", async () => {
     ).toMatchInlineSnapshot(`
       "import { remultApi } from "remult/remult-sveltekit";
       import { createKnexDataProvider } from "remult/remult-knex";
-      import { MSSQL_SERVER, MSSQL_DATABASE, MSSQL_USER, MSSQL_PASSWORD, MSSQL_INSTANCE } from "$env/static/private";
-      import { building } from "$app/environment";
+      import { MSSQL_SERVER, MSSQL_DATABASE, MSSQL_USER, MSSQL_PASSWORD, MSSQL_INSTANCE, ROLES_SUPER_ADMIN_EMAILS } from "$app/env/private";
+      import { building } from "$app/env";
       import { auth } from "../modules/auth/server/index";
-      import { env } from "$env/dynamic/private";
         
       export const api = remultApi({
         dataProvider: building ? undefined : createKnexDataProvider({
@@ -106,7 +108,7 @@ describe("api file variations", async () => {
         }),
         modules: [
           auth({
-            ROLES_SUPER_ADMIN_EMAILS: env.ROLES_SUPER_ADMIN_EMAILS,
+            ROLES_SUPER_ADMIN_EMAILS: ROLES_SUPER_ADMIN_EMAILS,
           }),
         ],
       });"
@@ -126,11 +128,10 @@ describe("api file variations", async () => {
     ).toMatchInlineSnapshot(`
       "import { remultApi } from "remult/remult-sveltekit";
       import { MongoClient } from "mongodb";
-      import { MONGO_URL, MONGO_DB } from "$env/static/private";
-      import { building } from "$app/environment";
+      import { MONGO_URL, MONGO_DB, ROLES_SUPER_ADMIN_EMAILS } from "$app/env/private";
+      import { building } from "$app/env";
       import { MongoDataProvider } from "remult/remult-mongo";
       import { auth } from "../modules/auth/server/index";
-      import { env } from "$env/dynamic/private";
         
       export const api = remultApi({
         dataProvider: building ? undefined : async () => {
@@ -140,11 +141,31 @@ describe("api file variations", async () => {
         },
         modules: [
           auth({
-            ROLES_SUPER_ADMIN_EMAILS: env.ROLES_SUPER_ADMIN_EMAILS,
+            ROLES_SUPER_ADMIN_EMAILS: ROLES_SUPER_ADMIN_EMAILS,
           }),
         ],
       });"
     `);
+  });
+  test("svelteKit env file", () => {
+    const sveltekit = FRAMEWORKS.find((x) => x.name === "sveltekit")!;
+    expect(
+      buildEnvFile([
+        { key: "DATABASE_URL", comment: "Database connection information" },
+        ...Auths["better-auth"]!.envVariables!(sveltekit),
+      ]),
+    ).toMatchInlineSnapshot(`
+      "import { defineEnvVars } from "@sveltejs/kit/env";
+
+      export const variables = defineEnvVars({
+        DATABASE_URL: { description: "Database connection information" },
+        BETTER_AUTH_SECRET: { description: "Secret key for authentication. (You can use Online UUID generator: https://www.uuidgenerator.net)" },
+        ORIGIN: { description: "Public URL of your app, used as better-auth base URL." },
+        ROLES_SUPER_ADMIN_EMAILS: { description: "List of emails that get all roles. (comma separated)", schema: (value) => value },
+      });
+      "
+    `);
+    expect(buildEnvFile([])).toBeUndefined();
   });
   test("with auth", () => {
     expect(
