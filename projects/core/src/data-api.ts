@@ -120,6 +120,11 @@ export class DataApi<T = unknown> {
     request: DataApiRequest,
     body: any,
   ) {
+    // a matching row is returned as is
+    if (!this.repository.metadata.apiReadAllowed) {
+      response.forbidden()
+      return
+    }
     return await doTransaction(this.remult, async () => {
       let result: any[] = []
       for (const item of body) {
@@ -220,11 +225,11 @@ export class DataApi<T = unknown> {
     body: any,
     request: DataApiRequest,
   ) {
-    let where: EntityFilter<any> | undefined = undefined
-    if (body?.where !== 'all') {
-      where = await this.buildWhere(request, body)
-      Filter.throwErrorIfFilterIsEmpty(where, 'deleteMany')
-    }
+    // 'all' skips the client filter, never the apiPrefilter
+    if (body?.where === 'all')
+      return await this.buildWhere(undefined!, undefined)
+    const where = await this.buildWhere(request, body)
+    Filter.throwErrorIfFilterIsEmpty(where, 'deleteMany')
     return where
   }
 
@@ -600,6 +605,8 @@ export class DataApi<T = unknown> {
     doNotSelect?: boolean,
   ) {
     let ref = this.repository.getEntityRef(row) as rowHelperImplementation<T>
+    // the stored row first: the body may rewrite the fields the rule reads
+    if (!ref.apiUpdateAllowed) throw new ForbiddenError()
     await ref._updateEntityBasedOnApi(body)
     if (!ref.apiUpdateAllowed) {
       throw new ForbiddenError()
