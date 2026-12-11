@@ -94,13 +94,16 @@ export const svelteKit: Framework = {
 
 export function adjustEnvVariablesForSveltekit(content: string) {
   const envVars = extractEnvironmentVariables(content);
-  if (envVars.length == 0) return content;
+  // the build runs the app: it must not open the database
   const hasDataProvider = content.includes("dataProvider: ");
+  if (envVars.length == 0 && !hasDataProvider) return content;
   let lines = content.split("\n");
   lines.splice(
     2,
     0,
-    `import { ${envVars.join(", ")} } from "$app/env/private";`,
+    ...(envVars.length
+      ? [`import { ${envVars.join(", ")} } from "$app/env/private";`]
+      : []),
     ...(hasDataProvider ? [`import { building } from "$app/env";`] : []),
   );
 

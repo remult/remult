@@ -147,6 +147,31 @@ describe("api file variations", async () => {
       });"
     `);
   });
+  test("svelteKit db without env variables", () => {
+    expect(
+      adjustEnvVariablesForSveltekit(
+        buildApiFile(
+          DATABASES.sqlite3,
+          FRAMEWORKS.find((x) => x.name === "sveltekit")?.serverInfo!,
+          null,
+          false,
+          false,
+        ),
+      ),
+    ).toMatchInlineSnapshot(`
+      "import { remultApi } from "remult/remult-sveltekit";
+      import { SqlDatabase } from "remult";
+      import { building } from "$app/env";
+      import sqlite3 from "sqlite3";
+      import { Sqlite3DataProvider  } from "remult/remult-sqlite3";
+        
+      export const api = remultApi({
+        dataProvider: building ? undefined : new SqlDatabase( 
+          new Sqlite3DataProvider (new sqlite3.Database('./mydb.sqlite')), 
+        ),
+      });"
+    `);
+  });
   test("svelteKit env file", () => {
     const sveltekit = FRAMEWORKS.find((x) => x.name === "sveltekit")!;
     expect(
