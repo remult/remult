@@ -350,7 +350,7 @@ async function init() {
     pkg.dependencies = sortObject({
       ...pkg.dependencies,
       // remult/module/better-auth ships from 3.5.0-next.8
-      remult: "^3.5.0-next.8",
+      remult: "^3.5.0-next.9",
       ...db.dependencies,
       ...safeServer.dependencies,
       ...authInfo?.dependencies?.(safeServerName),
