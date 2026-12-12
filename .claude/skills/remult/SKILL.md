@@ -116,11 +116,11 @@ For more (abstract-the-call, bundler exclusion), see <https://remult.dev/docs/us
 
 ## Entity-first vs. BackendMethod
 
-Default: open the entity (`allowApi*` decides who, `apiPrefilter` which rows) and call `repo(X)` from the client. What rides a save or delete (defaults, validation, writes to other entities, external calls, secrets in an `import.meta.env.SSR` block) goes in entity hooks: each API write runs in one transaction, hooks included.
+Default: allow the API on the entity (`allowApi*` decides who, `apiPrefilter` which rows) and call `repo(X)` from the client. What rides a save or delete (defaults, validation, writes to other entities, external calls, secrets in an `import.meta.env.SSR` block) goes in entity hooks: each API write runs in one transaction, hooks included.
 
-`BackendMethod` only when there is no row to read or write: a standalone action (fetch from an external API, send a test mail) or a result that isn't one entity's rows.
+`BackendMethod` only when no entity row is read or saved: reading an external API, or a result that isn't one entity's rows.
 
-**Red flag:** a BackendMethod whose body is only `repo()` calls re-implements the API. Open the entity instead. `allowApiCrud: false` plus methods is not safer: entity permissions guard every caller, a method only itself.
+**Red flag:** a BackendMethod whose body is only `repo()` calls re-implements the API. Allow it on the entity instead. `allowApiCrud: false` plus methods is not safer: entity permissions guard every caller, a method only itself.
 
 ## Repository Methods - `upsert`
 
