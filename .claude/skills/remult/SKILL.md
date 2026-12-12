@@ -116,30 +116,11 @@ For more (abstract-the-call, bundler exclusion), see <https://remult.dev/docs/us
 
 ## Entity-first vs. BackendMethod
 
-Default to the entity API: open the entity and let the client call `repo(X)`. `allowApi*` decides who, `apiPrefilter` decides which rows (`backendPrefilter` for rows the server itself must not see). Defaults, validation and single-row side effects go in entity hooks, so they run for every caller.
+Default: open the entity (`allowApi*` decides who, `apiPrefilter` which rows) and call `repo(X)` from the client. What rides a save or delete (defaults, validation, writes to other entities, external calls, secrets in an `import.meta.env.SSR` block) goes in entity hooks: each API write runs in one transaction, hooks included.
 
-```ts
-@Entity<Alert>('alerts', {
-  allowApiRead: 'partner',
-  allowApiDelete: 'partner',
-})
-export class Alert { ... }
+`BackendMethod` only when there is no row to read or write: a standalone action (fetch from an external API, send a test mail) or a result that isn't one entity's rows.
 
-// client
-await repo(Alert).find()
-await repo(Alert).delete(id)
-```
-
-Write a `BackendMethod` only for what the entity API can't do:
-
-- a call to another system (HTTP API, external write, mail)
-- secrets or server-only packages
-- several entities changing in one transaction
-- a result that isn't one entity's rows
-
-**Red flag:** a BackendMethod whose body is only `repo()` calls on one entity (find/insert/update/delete) re-implements the API by hand. Open the entity with `allowApi*` and call `repo()` from the client instead. A mixed method splits: keep the network part as a small BackendMethod, move the reads and writes to `repo()`.
-
-Closing an entity (`allowApiCrud: false`) and routing everything through methods is not safer: entity permissions apply to every caller, a method guards only itself.
+**Red flag:** a BackendMethod whose body is only `repo()` calls re-implements the API. Open the entity instead. `allowApiCrud: false` plus methods is not safer: entity permissions guard every caller, a method only itself.
 
 ## Repository Methods - `upsert`
 
