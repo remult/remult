@@ -116,14 +116,30 @@ For more (abstract-the-call, bundler exclusion), see <https://remult.dev/docs/us
 
 ## Entity-first vs. BackendMethod
 
-Remult's main lever: put logic in entity hooks and let clients call `repo(X).insert/update/delete`. Reach for `BackendMethod` only for genuinely cross-entity or client-invisible flows.
+Default to the entity API: open the entity and let the client call `repo(X)`. `allowApi*` decides who, `apiPrefilter` decides which rows (`backendPrefilter` for rows the server itself must not see). Defaults, validation and single-row side effects go in entity hooks, so they run for every caller.
 
-| Entity hook (preferred)    | BackendMethod (when needed)                |
-| -------------------------- | ------------------------------------------ |
-| Default a field on insert  | Multi-entity transactions                  |
-| Per-row validation         | Aggregations across many repos             |
-| Single-row side effects    | Cross-entity bulk/clone ops                |
-| Image optimization on save | Reads from entities not exposed to clients |
+```ts
+@Entity<Alert>('alerts', {
+  allowApiRead: 'partner',
+  allowApiDelete: 'partner',
+})
+export class Alert { ... }
+
+// client
+await repo(Alert).find()
+await repo(Alert).delete(id)
+```
+
+Write a `BackendMethod` only for what the entity API can't do:
+
+- a call to another system (HTTP API, external write, mail)
+- secrets or server-only packages
+- several entities changing in one transaction
+- a result that isn't one entity's rows
+
+**Red flag:** a BackendMethod whose body is only `repo()` calls on one entity (find/insert/update/delete) re-implements the API by hand. Open the entity with `allowApi*` and call `repo()` from the client instead. A mixed method splits: keep the network part as a small BackendMethod, move the reads and writes to `repo()`.
+
+Closing an entity (`allowApiCrud: false`) and routing everything through methods is not safer: entity permissions apply to every caller, a method guards only itself.
 
 ## Repository Methods - `upsert`
 
