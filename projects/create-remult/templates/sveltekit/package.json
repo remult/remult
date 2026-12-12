@@ -2,6 +2,12 @@
   "name": "project-name-to-be-replaced",
   "version": "0.0.1",
   "private": true,
+  "type": "module",
+  "imports": {
+    "#lib": "./src/lib/index.js",
+    "#lib/*": "./src/lib/*",
+    "#modules/*": "./src/modules/*"
+  },
   "scripts": {
     "dev": "vite dev",
     "build": "vite build",
@@ -10,15 +16,13 @@
     "check:watch": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch"
   },
   "devDependencies": {
-    "@sveltejs/adapter-auto": "^3.3.1",
-    "@sveltejs/kit": "^2.21.2",
-    "@sveltejs/vite-plugin-svelte": "^5.1.0",
-    "remult": "^0.27.22",
-    "svelte": "^5.33.14",
-    "svelte-check": "^4.2.1",
-    "typescript": "^5.8.3",
-    "vite": "^6.3.5",
-    "vite-plugin-kit-routes": "^1.0.2"
-  },
-  "type": "module"
+    "@sveltejs/adapter-auto": "^10.0.0",
+    "@sveltejs/kit": "^3.5.2",
+    "@sveltejs/vite-plugin-svelte": "^7.3.3",
+    "svelte": "^5.60.2",
+    "svelte-check": "^4.7.9",
+    "typescript": "^6.0.3",
+    "vite": "^8.4.2",
+    "vite-plugin-kit-routes": "^1.2.0"
+  }
 }

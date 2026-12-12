@@ -1,4 +1,4 @@
-import type { Framework } from "../FRAMEWORKS";
+import type { envVariable, Framework } from "../FRAMEWORKS";
 import fs from "fs";
 import path from "path";
 import { extractEnvironmentVariables } from "../utils/extractEnvironmentVariables";
@@ -9,7 +9,7 @@ import { createReadmeFile } from "../utils/createReadmeFile";
 export const svelteKit: Framework = {
   name: "sveltekit",
   display: "SvelteKit",
-  url: "https://kit.svelte.dev/",
+  url: "https://svelte.dev/docs/kit",
   devUrl: "http://localhost:5173",
   componentFileSuffix: ".svelte",
   serverInfo: {
@@ -30,6 +30,8 @@ export const svelteKit: Framework = {
         apiPath,
         adjustEnvVariablesForSveltekit(fs.readFileSync(apiPath, "utf-8")),
       );
+      const envFile = buildEnvFile(args.envVariables);
+      if (envFile) fs.writeFileSync(path.join(args.root, "src/env.ts"), envFile);
       var info = prepareInfoReadmeAndHomepage({
         ...args,
         frontendTemplate: "sveltekit",
@@ -92,17 +94,39 @@ export const svelteKit: Framework = {
 
 export function adjustEnvVariablesForSveltekit(content: string) {
   const envVars = extractEnvironmentVariables(content);
-  if (envVars.length == 0) return content;
+  // the build runs the app: it must not open the database
+  const hasDataProvider = content.includes("dataProvider: ");
+  if (envVars.length == 0 && !hasDataProvider) return content;
   let lines = content.split("\n");
   lines.splice(
     2,
     0,
-    `import { ${envVars.join(", ")} } from "$env/static/private";`,
-    `import { building } from "$app/environment";`,
+    ...(envVars.length
+      ? [`import { ${envVars.join(", ")} } from "$app/env/private";`]
+      : []),
+    ...(hasDataProvider ? [`import { building } from "$app/env";`] : []),
   );
 
   return lines
     .join("\n")
     .replace(/process\.env\["(.*?)"\]/g, "$1")
     .replace(/dataProvider: /g, "dataProvider: building ? undefined : ");
+}
+
+export function buildEnvFile(envVariables: envVariable[]) {
+  if (envVariables.length == 0) return undefined;
+  return `import { defineEnvVars } from "@sveltejs/kit/env";
+
+export const variables = defineEnvVars({
+${envVariables
+  .map((v) => {
+    const options = [
+      v.comment ? `description: ${JSON.stringify(v.comment)}` : "",
+      v.optional ? "schema: (value) => value" : "",
+    ].filter(Boolean);
+    return `  ${v.key}: {${options.length ? ` ${options.join(", ")} ` : ""}},`;
+  })
+  .join("\n")}
+});
+`;
 }
