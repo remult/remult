@@ -16,7 +16,7 @@ import { getRelationFieldInfo } from './remult3/relationInfoMember.js'
 import {
   GroupByCountMember,
   GroupByForApiKey,
-  type GroupByOptions,
+  isGroupByOperator,
   type EntityFilter,
   type EntityMetadata,
   type FindOptions,
@@ -158,6 +158,8 @@ export class DataApi<T = unknown> {
     }
     try {
       let { aggregate, ...rest } = body
+      // Validate before starting either of the parallel reads.
+      const orderBy = this.parseAggregateOrderBy(aggregate?.orderBy)
       // The aggregate summarizes the whole filtered set, so it must not inherit
       // the items query's paging/sorting/selection.
       const aggregateRequest: DataApiRequest = {
@@ -168,7 +170,11 @@ export class DataApi<T = unknown> {
       }
       let [{ r }, [aggregates]] = await Promise.all([
         this.getArrayImpl(request, rest),
-        this.groupBy(aggregateRequest, { ...aggregate, where: body.where }),
+        this.groupByImpl(
+          aggregateRequest,
+          { ...aggregate, where: body.where },
+          orderBy,
+        ),
       ])
       return response.success({
         items: r,
@@ -242,33 +248,41 @@ export class DataApi<T = unknown> {
     if (!this.repository.metadata.apiReadAllowed) {
       throw new ForbiddenError()
     }
-    let findOptions = await this.findOptionsFromRequest(request, body)
-    let orderBy: any = {}
-    if (body?.orderBy) {
-      for (const element of body?.orderBy) {
-        const direction = element.isDescending ? 'desc' : 'asc'
-        if (
-          element.operation !== 'count' &&
-          !this.fieldIsInApi(element.field)
-        )
-          continue
-        switch (element.operation) {
-          case undefined:
-            orderBy[element.field] = direction
-            break
+    return this.groupByImpl(
+      request,
+      body,
+      this.parseAggregateOrderBy(body?.orderBy),
+    )
+  }
 
-          case 'count':
-            orderBy[GroupByCountMember] = direction
-            break
-          default:
-            orderBy[element.field] = {
-              ...orderBy[element.field],
-              [element.operation]: direction,
-            }
-            break
-        }
+  private parseAggregateOrderBy(items: any) {
+    const orderBy: Record<string, any> = {}
+    for (const { field, operation, isDescending } of items ?? []) {
+      const direction = isDescending ? 'desc' : 'asc'
+      if (operation === 'count') {
+        orderBy[GroupByCountMember] = direction
+        continue
       }
+      if (operation !== undefined && !isGroupByOperator(operation))
+        throw {
+          message: 'Invalid aggregate sort operation',
+          httpStatusCode: 400,
+        } satisfies ErrorInfo
+      if (!this.fieldIsInApi(field)) continue
+      orderBy[field] =
+        operation === undefined
+          ? direction
+          : { ...orderBy[field], [operation]: direction }
     }
+    return orderBy
+  }
+
+  private async groupByImpl(
+    request: DataApiRequest,
+    body: any,
+    orderBy: Record<string, any>,
+  ) {
+    const findOptions = await this.findOptionsFromRequest(request, body)
     const group = this.fieldsInApi(body?.groupBy)
     const min = this.fieldsInApi(body?.min)
     const max = this.fieldsInApi(body?.max)
@@ -284,7 +298,7 @@ export class DataApi<T = unknown> {
       min,
       max,
       distinctCount: this.fieldsInApi(body?.distinctCount),
-      orderBy: orderBy,
+      orderBy,
     })
     if (group)
       result.forEach((x) => {

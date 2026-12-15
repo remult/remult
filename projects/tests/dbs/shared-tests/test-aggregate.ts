@@ -416,6 +416,17 @@ export function aggregateTest(
         `[Error: key "salary1" not found in entity]`,
       )
     })
+    it('rejects unknown aggregate orderBy operations at runtime', async () => {
+      const r = await repo()
+      await expect(
+        r.groupBy({
+          group: ['country'],
+          sum: ['salary'],
+          // @ts-expect-error JavaScript callers can supply an unknown operation
+          orderBy: { salary: { unsupported: 'asc' } },
+        }),
+      ).rejects.toThrow('Invalid aggregate sort operation')
+    })
     it('should group by country and city, and order by $count in descending order', async () => {
       const r = await repo()
       const results = await r.groupBy({

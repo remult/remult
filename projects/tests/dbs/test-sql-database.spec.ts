@@ -18,6 +18,8 @@ import { HIGHEST, LOWEST, NATIVE } from './shared-tests/test-null-sort'
 import { PostgresDataProvider, type PostgresPool } from '../../core/postgres'
 import { KnexDataProvider } from '../../core/remult-knex'
 import { SqliteCoreDataProvider } from '../../core/remult-sqlite-core'
+import { DataApi } from '../../core/src/data-api'
+import { DummyRequest, TestDataApiResponse } from '../tests/TestDataApiResponse'
 
 const ORDER_BY = / order by /i
 const NULL_ORDER = /nulls|case/
@@ -61,7 +63,8 @@ describe('test sql implementation', () => {
     end: async () => {},
     nativeNullSort: { order: 'unknown', syntax: 'CASE WHEN' },
   } satisfies SqlImplementation)
-  const repo = new Remult(db).repo(task)
+  const remult = new Remult(db)
+  const repo = remult.repo(task)
   beforeEach(() => (commands = []))
   it('test basic select', async () => {
     await repo.find({ where: { completed: true } })
@@ -147,6 +150,32 @@ describe('test sql implementation', () => {
        from [tasks] group by [title] order by count(*) desc",
       ]
     `)
+  })
+  it('rejects an invalid query aggregate before starting either SQL read', async () => {
+    const api = new DataApi(repo, remult)
+    await expect(
+      api.query(new TestDataApiResponse(), DummyRequest, {
+        aggregate: { orderBy: [{ field: 'id', operation: 'invalid' }] },
+      }),
+    ).rejects.toMatchObject({ httpStatusCode: 400 })
+    // Let any concurrent item read finish before checking the commands.
+    await new Promise((resolve) => setImmediate(resolve))
+    expect(commands).toEqual([])
+  })
+  it('rejects unknown orderBy operations passed directly to the SQL provider', async () => {
+    await expect(
+      db.getEntityDataProvider(repo.metadata).groupBy({
+        orderBy: [
+          {
+            field: repo.fields.id,
+            // @ts-expect-error invalid operation from an untyped provider caller
+            operation: 'unsupported',
+            isDescending: false,
+          },
+        ],
+      }),
+    ).rejects.toThrow('Invalid aggregate sort operation')
+    expect(commands).toEqual([])
   })
   it('groupByToRaw builds the group by select and maps a row by alias', async () => {
     const { sql, toResult } = await SqlDatabase.groupByToRaw(repo, {

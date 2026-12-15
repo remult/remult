@@ -1,5 +1,11 @@
 All notable changes to this project will be documented in this file.
 
+## [3.5.1] - [unreleased]
+
+### Security
+
+- SQL injection in `groupBy` and `query` aggregates (CWE-89): the REST API put `orderBy[].operation` into the SQL unchecked, so anyone who could read an entity could read any table the database user can access. Unknown operations now get a 400, and the repository and SQL builder reject them too. Affects SQL data providers, reported by Ian Carroll, Gal Nagli and Sam Curry, fixed by @jycouet.
+
 ## [3.5.0] - [unreleased]
 
 ### Breaking

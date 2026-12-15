@@ -34,6 +34,8 @@ import { remult as defaultRemult } from '../remult-proxy.js'
 import {
   GroupByCountMember,
   GroupByOperators,
+  isGroupByOperator,
+  type GroupByOperator,
   type EntityFilter,
   type EntityMetadata,
   type FindOptions,
@@ -1095,7 +1097,7 @@ export async function buildGroupBySql(
       let field = x.field && (await e.$dbNameOf(x.field))
       switch (x.operation) {
         case 'count':
-          field = x.operation + '(*)'
+          field = 'count(*)'
           break
         case undefined:
           break
@@ -1130,12 +1132,17 @@ export async function buildGroupBySql(
     },
   }
 
-  function aggregateSqlSyntax(
-    operator: (typeof GroupByOperators)[number],
-    dbName: string,
-  ) {
-    return operator === 'distinctCount'
-      ? `count (distinct ${dbName})`
-      : `${operator}( ${dbName} )`
+  function aggregateSqlSyntax(operator: GroupByOperator, dbName: string) {
+    if (!isGroupByOperator(operator))
+      throw new Error('Invalid aggregate sort operation')
+    return aggregateSql[operator](dbName)
   }
+}
+
+const aggregateSql: Record<GroupByOperator, (dbName: string) => string> = {
+  sum: (dbName) => `sum( ${dbName} )`,
+  avg: (dbName) => `avg( ${dbName} )`,
+  min: (dbName) => `min( ${dbName} )`,
+  max: (dbName) => `max( ${dbName} )`,
+  distinctCount: (dbName) => `count (distinct ${dbName})`,
 }

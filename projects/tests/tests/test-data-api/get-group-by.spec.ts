@@ -17,6 +17,7 @@ async function request(
   filter = '',
   allowApiRead = true,
   action = 'groupBy',
+  body: unknown = {},
 ) {
   class Item {
     id = 0
@@ -53,7 +54,7 @@ async function request(
     {
       method,
       url: `/api/groupByGetItems?__action=${action}${filter}`,
-      body: method === 'POST' ? {} : undefined,
+      body: method === 'POST' ? body : undefined,
     },
     observer,
   )
@@ -78,6 +79,51 @@ describe('groupBy HTTP responses', () => {
     expect(await request('POST')).toEqual({
       statusCode: 200,
       data: [{ $count: 2 }],
+    })
+  })
+
+  describe.each(['groupBy', 'query'])('POST %s', (action) => {
+    function orderBy(operation: unknown, allowApiRead = true) {
+      const aggregate = {
+        groupBy: ['title'],
+        max: ['id'],
+        orderBy: [{ field: 'id', operation, isDescending: true }],
+      }
+      const body = action === 'query' ? { aggregate } : aggregate
+      return request('POST', '', allowApiRead, action, body)
+    }
+
+    it.each([
+      { operation: 'max()' },
+      { operation: 'constructor' },
+      { operation: null },
+      { operation: ['max'] },
+    ])(
+      'rejects invalid operation $operation without returning data',
+      async ({ operation }) => {
+        expect(await orderBy(operation)).toEqual({
+          statusCode: 400,
+          data: {
+            message: 'Invalid aggregate sort operation',
+            httpStatusCode: 400,
+          },
+        })
+      },
+    )
+
+    it('checks read access before validating the operation', async () => {
+      expect(await orderBy('max()', false)).toEqual({
+        statusCode: 403,
+        data: { message: 'Forbidden' },
+      })
+    })
+
+    it('sorts by a supported aggregate', async () => {
+      const result = await orderBy('max')
+      expect(result?.statusCode).toBe(200)
+      const first =
+        action === 'query' ? result?.data.aggregates : result?.data[0]
+      expect(first).toEqual({ title: 'second', id: { max: 2 }, $count: 1 })
     })
   })
 

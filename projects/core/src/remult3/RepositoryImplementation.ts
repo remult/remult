@@ -15,6 +15,7 @@ import { Sort, isNullFirstSort } from '../sort.js'
 import {
   GroupByCountMember,
   GroupByForApiKey,
+  isGroupByOperator,
   type GroupByOptions,
   type GroupByResult,
   type ControllerRef,
@@ -377,11 +378,13 @@ export class RepositoryImplementation<entityType>
             } else {
               for (const operation in element) {
                 if (Object.prototype.hasOwnProperty.call(element, operation)) {
+                  if (!isGroupByOperator(operation))
+                    throw new Error('Invalid aggregate sort operation')
                   const direction = element[operation]
                   dpOptions.orderBy.push({
                     field: this.metadata.fields.find(key as string),
                     isDescending: direction === 'desc',
-                    operation: operation as any,
+                    operation,
                   })
                 }
               }

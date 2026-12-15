@@ -30,6 +30,7 @@ import type { EntityDataProviderGroupByOptions } from './src/data-interfaces.js'
 import {
   GroupByCountMember,
   GroupByOperators,
+  type GroupByOperator,
   type InsertOrUpdateOptions,
 } from './src/remult3/remult3.js'
 import { NullSort } from './src/sort.js'
@@ -205,6 +206,19 @@ class MongoEntityDataProvider implements EntityDataProvider {
     pipeLine.push({ $group })
     const $addFields: any = {}
     pipeLine.push({ $addFields })
+    const mongoAggregate: Record<
+      GroupByOperator,
+      (column: string, name: string) => void
+    > = {
+      sum: (column, name) => ($group[name] = { $sum: column }),
+      avg: (column, name) => ($group[name] = { $avg: column }),
+      min: (column, name) => ($group[name] = { $min: column }),
+      max: (column, name) => ($group[name] = { $max: column }),
+      distinctCount: (column, name) => {
+        $group[name + '_temp'] = { $addToSet: column }
+        $addFields[name] = { $size: `$${name + '_temp'}` }
+      },
+    }
 
     if (options?.group) {
       $group._id = {}
@@ -225,10 +239,7 @@ class MongoEntityDataProvider implements EntityDataProvider {
       if (options?.[operator]) {
         for (const element of options[operator]) {
           const name = e.$dbNameOf(element) + '_' + operator
-          if (operator === 'distinctCount') {
-            $group[name + '_temp'] = { $addToSet: `$${e.$dbNameOf(element)}` }
-            $addFields[name] = { $size: `$${name + '_temp'}` }
-          } else $group[name] = { ['$' + operator]: `$${e.$dbNameOf(element)}` }
+          mongoAggregate[operator](`$${e.$dbNameOf(element)}`, name)
           processResultRow.push((mongoRow, resultRow) => {
             resultRow[element.key] = {
               ...resultRow[element.key],
