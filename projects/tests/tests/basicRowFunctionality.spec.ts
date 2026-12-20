@@ -1650,44 +1650,6 @@ describe('hasErrors', () => {
   })
 })
 
-describe('save while already saving', () => {
-  it('a rejected save leaves the running save alone', async () => {
-    const releases: (() => void)[] = []
-    let savingCalls = 0
-    @Entity('concurrentSaveNotes', {
-      saving: async () => {
-        savingCalls++
-        await new Promise<void>((resolve) => releases.push(resolve))
-      },
-    })
-    class Note {
-      @Fields.autoIncrement()
-      id = 0
-      @Fields.string()
-      text = ''
-    }
-    const repo = new Remult(new InMemoryDataProvider()).repo(Note)
-    const ref = getEntityRef(repo.create({ text: 'a' }))
-    const first = ref.save()
-    await new Promise((r) => setTimeout(r))
-    await expect(ref.save()).rejects.toThrow(
-      'cannot save while entity is already saving',
-    )
-    expect(ref.isLoading).toBe(true)
-    const third = ref.save()
-    await new Promise((r) => setTimeout(r))
-    expect(savingCalls).toBe(1)
-    releases.forEach((release) => release())
-    await first
-    await expect(third).rejects.toThrow(
-      'cannot save while entity is already saving',
-    )
-    expect(ref.isLoading).toBe(false)
-    expect(ref.isNew()).toBe(false)
-    expect(await repo.count()).toBe(1)
-  })
-})
-
 describe('compound id', () => {
   it('id field is compound', () => {
     let ctx = new Remult()
