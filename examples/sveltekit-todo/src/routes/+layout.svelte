@@ -28,7 +28,7 @@
 </script>
 
 <svelte:head>
-  <title>Remult+Sveltekit Todo App</title>
+  <title>Remult+SvelteKit Todo App</title>
 </svelte:head>
 
 {@render children?.()}

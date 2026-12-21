@@ -8,7 +8,7 @@ llm: "Wire the Task entity into an Express server via remultApi({ entities: [Tas
 
 ## The Rest Api
 
-For this tutorial, we'll use Express (Remult works with many JavaScript web frameworks including Express, Fastify, Next.js, Sveltekit, nuxt.js, Hapi, Hono, Nest, and Koa).
+For this tutorial, we'll use Express (Remult works with many JavaScript web frameworks including Express, Fastify, Next.js, SvelteKit, nuxt.js, Hapi, Hono, Nest, and Koa).
 
 Open `backend/index.ts` and add the following lines to include the `Task` in the REST API:
 

@@ -24,13 +24,13 @@ Before you begin, make sure you have [Node.js](https://nodejs.org) and [git](htt
 
 # Setup for the Tutorial
 
-This tutorial requires setting up a Sveltekit project, and a few lines of code to add Remult.
+This tutorial requires setting up a SvelteKit project, and a few lines of code to add Remult.
 
 ## Step-by-step Setup
 
-### Create a Sveltekit project
+### Create a SvelteKit project
 
-Create the new Sveltekit project.
+Create the new SvelteKit project.
 
 ```sh
 npx sv@latest create remult-sveltekit-todo
@@ -41,7 +41,7 @@ The command prompts you for information about features to include in the initial
 1. **Which Svelte app template?**: ... `minimal` Project
 2. **Add type checking with TypeScript?** ... Yes, using `TypeScript` syntax
 3. **Select additional options**: ... We didn't select anything for this tutorial. Feel free to adapt it to your needs.
-4. **Which package manager?**: ... We took `npm`, if you perfer others, feel free.
+4. **Which package manager?**: ... We took `npm`, if you prefer others, feel free.
 
 Once completed, change to the app directory:
 
@@ -109,7 +109,7 @@ Open a terminal and start the vite dev server.
 npm run dev
 ```
 
-The default "Sveltekit" app main screen should be available at the default Vite dev server address http://localhost:5173.
+The default "SvelteKit" app main screen should be available at the default Vite dev server address http://localhost:5173.
 
 ### Setup completed
 

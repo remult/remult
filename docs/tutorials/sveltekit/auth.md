@@ -91,7 +91,7 @@ You can use an [online UUID generator](https://www.uuidgenerator.net/) to genera
 - `handleAuth` to handle authentication from `Auth.js` with a list of allowed users.
 - `handleRemult` to provide the remult context.
 
-Using Sveltekit's `sequence`, we ensure the chain of handles. The results would look like this:
+Using SvelteKit's `sequence`, we ensure the chain of handles. The results would look like this:
 
 ::: code-group
 
@@ -219,7 +219,7 @@ export const load = (async () => {
 </script>
 
 <svelte:head>
-  <title>Remult+Sveltekit Todo App</title>
+  <title>Remult+SvelteKit Todo App</title>
 </svelte:head>
 
 {@render children?.()}
