@@ -152,7 +152,7 @@ export const sidebar = tutorials.reduce(
                 link: '/docs/installation/framework/vue',
               },
               {
-                text: 'Sveltekit',
+                text: 'SvelteKit',
                 link: '/docs/installation/framework/sveltekit',
               },
               {

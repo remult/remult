@@ -64,7 +64,7 @@ An environment to reproduce issues using stackblitz, with optional sqlite databa
 
 ## Group by Example
 
-And example of the usage of groupBy
+An example of the usage of groupBy
 <Example
 	imgSrc="/example-apps/groupby.png"
  	:react=true :vite=true :express=true

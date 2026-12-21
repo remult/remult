@@ -370,7 +370,7 @@ export const load = (async () => {
 
 :::
 
-And you can trigger this with :
+And you can trigger this with:
 
 ```ts
 import { invalidateAll } from '$app/navigation'

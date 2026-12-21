@@ -100,7 +100,7 @@ While remult supports [many relational and non-relational databases](https://rem
 
 ### Enabling the Admin UI
 
-Add the Admin UI to your Sveltekit application by setting the `admin` option to `true` in the `remultApi()`
+Add the Admin UI to your SvelteKit application by setting the `admin` option to `true` in the `remultApi()`
 
 ::: code-group
 
@@ -193,7 +193,7 @@ Simply create these 2 files:
 </script>
 
 <svelte:head>
-  <title>Remult+Sveltekit Todo App</title>
+  <title>Remult+SvelteKit Todo App</title>
 </svelte:head>
 
 {@render children?.()}

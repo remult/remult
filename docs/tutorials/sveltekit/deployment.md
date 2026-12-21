@@ -4,7 +4,7 @@ Let's deploy the todo app to [railway.app](https://railway.app/).
 
 ## Prepare for Production
 
-In order to deploy to a Node.js environment, you need to change Sveltekit's adaptor to `@sveltejs/adapter-node`.
+In order to deploy to a Node.js environment, you need to change SvelteKit's adaptor to `@sveltejs/adapter-node`.
 
 1. Install `adapter-node`:
 
@@ -22,9 +22,9 @@ import adapter from '@sveltejs/adapter-node' // [!code ++]
 ```
 ::: 
 
-You also need to change the dataProvider on the remult initializer a little bit. By default Sveltekit will try to access your database when running the `npm run build` command, but on railway, the postgres database is not accessible at this time, and it will make your deployment fail.
+You also need to change the dataProvider on the remult initializer a little bit. By default SvelteKit will try to access your database when running the `npm run build` command, but on railway, the postgres database is not accessible at this time, and it will make your deployment fail.
 
-To solve this, we need to make Sveltekit use the default JSON database when building, and use Postgres only in production.
+To solve this, we need to make SvelteKit use the default JSON database when building, and use Postgres only in production.
 
 Make the following changes on your `server/api.ts` file:
 

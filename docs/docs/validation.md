@@ -6,14 +6,14 @@ llm: "Field validation - required/minLength shortcuts, custom validate functions
 
 Validation is a key part of any application, and you will see that it's built-in Remult !
 
-First of all, some props brings automatic validation, for example `required` and `minLength` for strings :
+First of all, some props bring automatic validation, for example `required` and `minLength` for strings:
 
 ```ts
 @Fields.string({ required: true, minLength: 5 })
 title = ''
 ```
 
-You can establish your own validation rules by using the `validate` prop and do any custom code you want :
+You can establish your own validation rules by using the `validate` prop and do any custom code you want:
 
 ```ts
 @Fields.string({
@@ -31,7 +31,7 @@ You want to focus only on the value?
 title = ''
 ```
 
-The `validate` prop can also use built-in validators like this :
+The `validate` prop can also use built-in validators like this:
 
 ```ts
 import { Validators } from 'remult'
@@ -42,7 +42,7 @@ import { Validators } from 'remult'
 title = ''
 ```
 
-It supports array of validators as well :
+It supports array of validators as well:
 
 ```ts
 import { Validators } from 'remult'
@@ -167,7 +167,7 @@ price = 0
 
 ## Backend validators
 
-Some validators like `unique` is running on the backend side, and nothing changes, you just have to use it :
+Some validators like `unique` is running on the backend side, and nothing changes, you just have to use it:
 
 ```ts
 import { Validators } from 'remult'
@@ -181,7 +181,7 @@ import { Validators } from 'remult'
 title = ''
 ```
 
-Also in custom validator you can check if you are in the backend or not :
+Also in custom validator you can check if you are in the backend or not:
 
 ```ts
 import { Validators, isBackend } from 'remult'
@@ -200,7 +200,7 @@ import { Validators, isBackend } from 'remult'
 title = ''
 ```
 
-If you want to customize the error message, you can do it globally :
+If you want to customize the error message, you can do it globally:
 
 ```ts
 Validators.unique.defaultMessage = 'Existe déjà!'
