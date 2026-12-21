@@ -284,5 +284,5 @@ button {
 ...and voila!, our app should look much better!! Feel free to improve or substitute the styling as you deem fit.
 
 ::: tip
-The styles imported into `src/routes/+layout.svelte` will apply to all pages in the app - unless explicitly overriden.
+The styles imported into `src/routes/+layout.svelte` will apply to all pages in the app - unless explicitly overridden.
 :::

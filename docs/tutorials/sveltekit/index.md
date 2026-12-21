@@ -41,7 +41,7 @@ The command prompts you for information about features to include in the initial
 1. **Which Svelte app template?**: ... `minimal` Project
 2. **Add type checking with TypeScript?** ... Yes, using `TypeScript` syntax
 3. **Select additional options**: ... We didn't select anything for this tutorial. Feel free to adapt it to your needs.
-4. **Which package manager?**: ... We took `npm`, if you perfer others, feel free.
+4. **Which package manager?**: ... We took `npm`, if you prefer others, feel free.
 
 Once completed, change to the app directory:
 

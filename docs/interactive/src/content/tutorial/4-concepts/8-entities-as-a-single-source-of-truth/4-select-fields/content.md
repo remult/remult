@@ -8,7 +8,7 @@ llm: "Define a slimmer read-only entity over the same table via dbName to fetch 
 
 ## Introduction Select Fields
 
-Select fields in Remult allows you to select only the fields you need from an entity. This is useful when you want to reduce the amount of data groing from client to server.
+Select fields in Remult allows you to select only the fields you need from an entity. This is useful when you want to reduce the amount of data going from client to server.
 
 ## How to
 

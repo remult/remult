@@ -4,7 +4,7 @@ llm: "Field validation - required/minLength shortcuts, custom validate functions
 
 # Validation
 
-Validation is a key part of any application, and you will see that it's builtin Remult !
+Validation is a key part of any application, and you will see that it's built-in Remult !
 
 First of all, some props brings automatic validation, for example `required` and `minLength` for strings :
 
@@ -31,7 +31,7 @@ You want to focus only on the value?
 title = ''
 ```
 
-The `validate` prop can also use buildin validators like this :
+The `validate` prop can also use built-in validators like this :
 
 ```ts
 import { Validators } from 'remult'
