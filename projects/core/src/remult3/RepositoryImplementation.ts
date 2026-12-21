@@ -2077,10 +2077,11 @@ export class rowHelperImplementation<T>
     options: InsertOrUpdateOptions | undefined,
     onlyTheseFieldsSentOnlyInTheCaseOfProxySaveWithPartialObject?: string[],
   ): Promise<T> {
+    // rejected before the try, so the finally below only resets the save that set the flag
+    if (this._saving)
+      throw new Error('cannot save while entity is already saving')
+    this._saving = true
     try {
-      if (this._saving)
-        throw new Error('cannot save while entity is already saving')
-      this._saving = true
       if (this.wasDeleted()) throw new Error('cannot save a deleted row')
       this.isLoading = true
       if (
