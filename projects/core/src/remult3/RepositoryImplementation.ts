@@ -1060,10 +1060,6 @@ export class RepositoryImplementation<entityType>
         selected,
       )
     }
-    const snapshotPlans: SnapshotPlans = {
-      prototype: this._entity.prototype,
-      allFields: this.metadata.fields.toArray(),
-    }
     let result = await promiseAll(rawRows, (r) =>
       this._mapRawDataToResult(
         r,
@@ -1071,7 +1067,6 @@ export class RepositoryImplementation<entityType>
         excludeRelationMembers,
         fieldsExcludedBySelect,
         partialLoad,
-        snapshotPlans,
       ),
     )
     const fields = this.metadata.fields.toArray()
@@ -1239,7 +1234,6 @@ export class RepositoryImplementation<entityType>
     excludeRelationMembers?: Set<string>,
     fieldsExcludedBySelect?: Set<string>,
     partialLoad?: PartialLoad,
-    snapshotPlans?: SnapshotPlans,
   ) {
     let x = new this._entity(this._remult)
     let helper = new rowHelperImplementation(
@@ -1259,13 +1253,11 @@ export class RepositoryImplementation<entityType>
     if (partialLoad && !canLoadPartially(partialLoad, r, x))
       partialLoad = undefined
     await helper.loadDataFrom(r, loadFields, partialLoad)
-    const fields =
+    helper.saveOriginalData(
       partialLoad && !hasOwnKeyIn(x, partialLoad.skipped)
         ? partialLoad.fields
-        : undefined
-    if (snapshotPlans)
-      helper.saveOriginalDataOfRow(r, getSnapshotPlan(snapshotPlans, fields))
-    else helper.saveOriginalData(fields)
+        : undefined,
+    )
 
     return x
   }
@@ -1646,13 +1638,13 @@ function buildPartialLoad(
   const fields: FieldMetadata[] = []
   const skipped = new Set<string>()
   for (const f of allFields) {
+    if (f.key in prototype) return undefined
     if (
       selected.has(f.key) ||
       getEntitySettings(f.valueType, false) ||
       getRelationFieldInfo(f)
     )
       fields.push(f)
-    else if (f.key in prototype) return undefined
     else skipped.add(f.key)
   }
   // The per row checks cost about as much as loading a few fields.
@@ -1671,79 +1663,6 @@ function hasOwnKeyIn(o: any, keys: Set<string>) {
   for (const key of Object.getOwnPropertyNames(o))
     if (keys.has(key)) return true
   return false
-}
-
-// How a loaded row keeps its original values. The `lazy` fields are plain fields whose built in converter gives a
-// primitive back unchanged: their originals are read from the data provider's row when first asked for.
-// Everything else (dates, json, custom converters, lookups, relations) is copied when the row is loaded.
-interface SnapshotPlan {
-  prototype: any
-  fields?: FieldMetadata[]
-  eager: FieldMetadata[]
-  lazy: columnDefsImpl[]
-  // set when something other than the load may have written to the instance
-  compareToInstance: boolean
-  checkedFirstRow?: boolean
-}
-interface SnapshotPlans {
-  prototype: any
-  allFields: FieldMetadata[]
-  all?: SnapshotPlan
-  partial?: SnapshotPlan
-}
-function getSnapshotPlan(plans: SnapshotPlans, fields?: FieldMetadata[]) {
-  const which = fields ? 'partial' : 'all'
-  let plan = plans[which]
-  if (!plan) {
-    plan = plans[which] = {
-      prototype: plans.prototype,
-      fields,
-      eager: [],
-      lazy: [],
-      compareToInstance: plans.allFields.some(
-        (f) => f.options.serverExpression,
-      ),
-    }
-    for (const f of fields ?? plans.allFields) {
-      if (
-        f instanceof columnDefsImpl &&
-        f._copiesPrimitivesAsIs() &&
-        !getEntitySettings(f.valueType, false) &&
-        !getRelationFieldInfo(f) &&
-        !(f.key in plans.prototype)
-      )
-        plan.lazy.push(f)
-      else plan.eager.push(f)
-    }
-  }
-  return plan
-}
-function canSnapshotLazily(plan: SnapshotPlan, rawRow: any, instance: any) {
-  if (!plan.lazy.length) return false
-  if (Object.getPrototypeOf(instance) !== plan.prototype) return false
-  const proto = Object.getPrototypeOf(rawRow)
-  if (proto !== Object.prototype && proto !== null) return false
-  if (!plan.checkedFirstRow) {
-    plan.checkedFirstRow = true
-    // a field the entity defines with its own getter or setter may not hold what was loaded into it
-    for (const col of plan.lazy)
-      if (Object.getOwnPropertyDescriptor(instance, col.key)?.set)
-        plan.compareToInstance = true
-  }
-  for (const col of plan.lazy) {
-    const val = rawRow[col.key]
-    switch (typeof val) {
-      case 'string':
-      case 'number':
-      case 'boolean':
-      case 'undefined':
-        break
-      default:
-        if (val !== null) return false
-    }
-    if (plan.compareToInstance && instance[col.key] !== val) return false
-  }
-  return true
 }
 
 abstract class rowHelperBase<T> {
@@ -2003,37 +1922,9 @@ abstract class rowHelperBase<T> {
     }
     return d
   }
-  private _originalValues: any = {}
-  private _originalsRow: any = undefined
-  private _originalsPlan?: SnapshotPlan = undefined
-  get originalValues(): any {
-    const rawRow = this._originalsRow
-    if (rawRow !== undefined) {
-      this._originalsRow = undefined
-      for (const col of this._originalsPlan!.lazy) {
-        const val = rawRow[col.key]
-        this._originalValues[col.key] =
-          val === undefined ? val : col._copyValue(val)
-      }
-    }
-    return this._originalValues
-  }
-  set originalValues(value: any) {
-    this._originalsRow = undefined
-    this._originalValues = value
-  }
+  originalValues: any = {}
   saveOriginalData(fields?: FieldMetadata[]) {
     this.originalValues = this.copyDataToObject(false, fields)
-    this.saveMoreOriginalData()
-  }
-  saveOriginalDataOfRow(rawRow: any, plan: SnapshotPlan) {
-    if (!canSnapshotLazily(plan, rawRow, this.instance))
-      return this.saveOriginalData(plan.fields)
-    this._originalValues = plan.eager.length
-      ? this.copyDataToObject(false, plan.eager)
-      : {}
-    this._originalsRow = rawRow
-    this._originalsPlan = plan
     this.saveMoreOriginalData()
   }
   saveMoreOriginalData() {}
@@ -3049,17 +2940,6 @@ export class columnDefsImpl implements FieldMetadata {
   }
   // What a row keeps as the original of a value: fromJson(JSON.parse(JSON.stringify(toJson(val)))).
   // Skips the round trip where a built in converter is known to give the value back, and the proxy elsewhere.
-  /*@internal*/
-  _copiesPrimitivesAsIs() {
-    const { toJson, fromJson } = this._converter
-    const b = ValueConverters
-    return (
-      (toJson === b.String.toJson && fromJson === b.String.fromJson) ||
-      (toJson === b.Boolean.toJson && fromJson === b.Boolean.fromJson) ||
-      (fromJson === b.Number.fromJson &&
-        (toJson === b.Number.toJson || toJson === b.Integer.toJson))
-    )
-  }
   /*@internal*/
   _copyValue(val: any) {
     const c = this._converter

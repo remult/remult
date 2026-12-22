@@ -398,6 +398,31 @@ describe('loading rows: partial select', () => {
     expect(getEntityRef(row).fields.f0.originalValue).toBe('from getter')
     expect(getEntityRef(row).wasChanged()).toBe(false)
   })
+  it('a setter of a selected field still sees the default of an unselected one', async () => {
+    class WithSetter {
+      id = 0
+      seen: string[] = []
+      private _f0 = ''
+      get f0() {
+        return this._f0
+      }
+      set f0(value: string) {
+        this._f0 = value
+        this.seen.push(this.f1)
+      }
+      f1 = 'default'
+    }
+    const fields: Record<string, any> = { id: Fields.integer() }
+    for (let i = 0; i < 24; i++) fields['f' + i] = Fields.string()
+    describeClass(WithSetter, Entity('wide'), fields)
+    const remult = new Remult(rowsProvider({ wide: [wideRow] }))
+    const [row] = await remult
+      .repo(WithSetter)
+      .find({ select: { id: true, f0: true } })
+    expect(row.seen).toEqual(['default'])
+    expect(row.f0).toBe(wideRow.f0)
+    expect(row.f1).toBeUndefined()
+  })
   it('a field the constructor locks stays, as undefined', async () => {
     class Locked {
       id = 0
@@ -656,6 +681,33 @@ describe('loading rows: originals read from the provider row', () => {
     const { item, ref } = await find({ id: 1, name: 'noam' }, WithSetter)
     expect(item.name).toBe('NOAM')
     expect(ref.fields.name.originalValue).toBe('NOAM')
+    expect(ref.wasChanged()).toBe(false)
+  })
+  it('a setter that writes another field', async () => {
+    class WithSetter {
+      id = 0
+      other = ''
+      private _name = ''
+      get name() {
+        return this._name
+      }
+      set name(value: string) {
+        this._name = value
+        this.other = 'from ' + value
+      }
+    }
+    describeClass(WithSetter, Entity('plain'), {
+      id: Fields.integer(),
+      other: Fields.string(),
+      name: Fields.string(),
+    })
+    const remult = new Remult(
+      rowsProvider({ plain: [{ id: 1, other: 'raw', name: 'noam' }] }),
+    )
+    const [item] = await remult.repo(WithSetter).find()
+    const ref = getEntityRef(item)
+    expect(item.other).toBe('from noam')
+    expect(ref.fields.other.originalValue).toBe('from noam')
     expect(ref.wasChanged()).toBe(false)
   })
   it('save after a change', async () => {
