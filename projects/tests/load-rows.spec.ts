@@ -148,7 +148,7 @@ describe('loading rows: original values and change tracking', () => {
   it('json field: mutation is detected and original is a copy', async () => {
     const item = await load()
     expect(item.$.data.originalValue).not.toBe(item.data)
-    expect(item.$.data.originalValue.tags).not.toBe(item.data!.tags)
+    expect(item.$.data.originalValue!.tags).not.toBe(item.data!.tags)
     item.data!.tags.push('z')
     item.data!.a = 2
     expect(item.$.data.valueChanged()).toBe(true)
@@ -475,7 +475,7 @@ describe('loading rows: relations', () => {
     expect(task.reference).toBe(undefined)
     expect(task.legacy!.name).toBe('one')
     expect(task.$.categoryId.originalValue).toBe(1)
-    expect(task.$.legacy.originalValue.name).toBe('one')
+    expect(task.$.legacy.originalValue!.name).toBe('one')
     expect(task.$.reference.getId()).toBe(2)
     expect(task._.wasChanged()).toBe(false)
     expect(task._.toApiJson()).toMatchInlineSnapshot(`
@@ -507,7 +507,7 @@ describe('loading rows: relations', () => {
     expect(task.$.categoryId.valueChanged()).toBe(true)
     expect(task.$.categoryId.originalValue).toBe(1)
     expect(task.$.legacy.valueChanged()).toBe(true)
-    expect(task.$.legacy.originalValue.name).toBe('one')
+    expect(task.$.legacy.originalValue!.name).toBe('one')
     expect(task._.wasChanged()).toBe(true)
     task._.undoChanges()
     expect(task.categoryId).toBe(1)
@@ -540,5 +540,140 @@ describe('loading rows: relations', () => {
       }
     `)
     expect(task._.wasChanged()).toBe(false)
+  })
+})
+
+describe('loading rows: originals read from the provider row', () => {
+  @Entity('plain')
+  class Plain {
+    @Fields.integer()
+    id = 0
+    @Fields.string()
+    name = ''
+    @Fields.number()
+    amount = 0
+    @Fields.boolean()
+    active = false
+  }
+  const find = async (row: any, entity: any = Plain) => {
+    const remult = new Remult(rowsProvider({ plain: [row] }))
+    const [item] = await remult.repo<Plain>(entity).find()
+    return { item, ref: getEntityRef(item) }
+  }
+  it('changes made before the originals are first read', async () => {
+    const { item, ref } = await find({
+      id: 1,
+      name: 'noam',
+      amount: 1.5,
+      active: true,
+    })
+    item.name = 'x'
+    item.amount = 2
+    item.active = false
+    expect(ref.fields.name.originalValue).toBe('noam')
+    expect(ref.fields.amount.originalValue).toBe(1.5)
+    expect(ref.fields.active.originalValue).toBe(true)
+    expect(
+      [...ref.fields]
+        .filter((f) => f.valueChanged())
+        .map((f) => f.metadata.key),
+    ).toEqual(['name', 'amount', 'active'])
+    ref.undoChanges()
+    expect(item).toEqual({ id: 1, name: 'noam', amount: 1.5, active: true })
+    expect(ref.wasChanged()).toBe(false)
+  })
+  it('missing and null values', async () => {
+    const { item, ref } = await find({ id: 1, name: null })
+    expect('amount' in item).toBe(false)
+    expect(ref.fields.name.originalValue).toBe(null)
+    expect(ref.fields.amount.originalValue).toBe(undefined)
+    expect(ref.wasChanged()).toBe(false)
+    item.amount = 3
+    expect(ref.fields.amount.valueChanged()).toBe(true)
+    ref.undoChanges()
+    expect('amount' in item).toBe(false)
+  })
+  it('values of another type are converted', async () => {
+    const { item, ref } = await find({
+      id: '7',
+      name: 5,
+      amount: '1.5',
+      active: 'true',
+    })
+    expect(item).toEqual({ id: '7', name: 5, amount: '1.5', active: 'true' })
+    expect(ref.fields.id.originalValue).toBe(7)
+    expect(ref.fields.name.originalValue).toBe('5')
+    expect(ref.fields.amount.originalValue).toBe(1.5)
+    expect(ref.fields.active.originalValue).toBe(true)
+  })
+  it('an object in a primitive field is copied when loaded', async () => {
+    const when = new Date(86400000)
+    const { item, ref } = await find({ id: 1, name: when, amount: 1 })
+    const text = when.toString()
+    when.setFullYear(2030)
+    expect(item.name).toBe(when)
+    expect(ref.fields.name.originalValue).toBe(text)
+    expect(ref.fields.name.valueChanged()).toBe(true)
+    expect(ref.fields.amount.originalValue).toBe(1)
+  })
+  it('a value the load could not convert still fails the find', async () => {
+    await expect(find({ id: 1, amount: BigInt(5) })).rejects.toThrow()
+  })
+  it('a server expression that writes another field', async () => {
+    @Entity('plain')
+    class WithExpression extends Plain {
+      @Fields.string({
+        serverExpression: (e: WithExpression) => {
+          e.name = 'from expression'
+          return 'x'
+        },
+      })
+      calc = ''
+    }
+    const { item, ref } = await find({ id: 1, name: 'noam' }, WithExpression)
+    expect(item.name).toBe('from expression')
+    expect(ref.fields.name.originalValue).toBe('from expression')
+    expect(ref.wasChanged()).toBe(false)
+  })
+  it('a field with its own setter', async () => {
+    class WithSetter {
+      id = 0
+      declare name: string
+      constructor() {
+        let name = ''
+        Object.defineProperty(this, 'name', {
+          get: () => name,
+          set: (value: string) => (name = value.toUpperCase()),
+          enumerable: true,
+          configurable: true,
+        })
+      }
+    }
+    describeClass(WithSetter, Entity('plain'), {
+      id: Fields.integer(),
+      name: Fields.string(),
+    })
+    const { item, ref } = await find({ id: 1, name: 'noam' }, WithSetter)
+    expect(item.name).toBe('NOAM')
+    expect(ref.fields.name.originalValue).toBe('NOAM')
+    expect(ref.wasChanged()).toBe(false)
+  })
+  it('save after a change', async () => {
+    const remult = new Remult(new InMemoryDataProvider())
+    const repo = remult.repo(Plain)
+    await repo.insert({ id: 1, name: 'noam', amount: 1.5, active: true })
+    const [item] = await repo.find()
+    item.name = 'changed'
+    await repo.save(item)
+    const ref = getEntityRef(item)
+    expect(ref.wasChanged()).toBe(false)
+    expect(ref.fields.name.originalValue).toBe('changed')
+    expect(ref.fields.amount.originalValue).toBe(1.5)
+    expect((await repo.find())[0]).toEqual({
+      id: 1,
+      name: 'changed',
+      amount: 1.5,
+      active: true,
+    })
   })
 })
