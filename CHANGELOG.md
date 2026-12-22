@@ -1,5 +1,15 @@
 All notable changes to this project will be documented in this file.
 
+## [3.5.2] - [2026-12-22]
+
+### Fixed
+
+- SSE live queries work again when `initRequest` sets a different `remult.subscriptionServer` per request (for example per tenant). Since 3.4.0 the stream routes used the server from the api options, so updates never reached the browser and the request's own channel check was skipped.
+- In memory and JSON, `groupBy` on a date field groups equal dates together, and `distinctCount` counts them once, as SQL does ([#1131](https://github.com/remult/remult/pull/1131) by @dmitriybabichev).
+- Thanks to @dmitriybabichev for their first contribution
+- Docs: fixed typos ([#1130](https://github.com/remult/remult/pull/1130) by @neyl66).
+- Thanks to @neyl66 for their first contribution to the docs
+
 ## [3.5.1] - [2026-12-15]
 
 ### Security
