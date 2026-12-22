@@ -54,7 +54,7 @@ export class ArrayEntityDataProvider implements EntityDataProvider {
 
     const operatorImpl: Record<
       (typeof GroupByOperators)[number],
-      (key: string) => (typeof aggregates)[number]
+      (key: string, field: FieldMetadata) => (typeof aggregates)[number]
     > = {
       sum: (key) => {
         let sum = 0
@@ -120,12 +120,13 @@ export class ArrayEntityDataProvider implements EntityDataProvider {
           },
         }
       },
-      distinctCount: (key) => {
+      distinctCount: (key, field) => {
         let distinct = new Set<any>()
         return {
           process(row: any) {
             const val = row[key]
-            if (val !== undefined && val !== null) distinct.add(val)
+            if (val !== undefined && val !== null)
+              distinct.add(field.valueConverter.toJson(val))
           },
           finishGroup(result: any) {
             result[key] = { ...result[key], distinctCount: distinct.size }
@@ -137,7 +138,7 @@ export class ArrayEntityDataProvider implements EntityDataProvider {
     for (let operator of GroupByOperators) {
       if (options?.[operator]) {
         for (const element of options[operator]!) {
-          aggregates.push(operatorImpl[operator](element.key))
+          aggregates.push(operatorImpl[operator](element.key, element))
         }
       }
     }
@@ -156,7 +157,12 @@ export class ArrayEntityDataProvider implements EntityDataProvider {
       if (options?.group) {
         if (!first) {
           for (const field of options?.group) {
-            if (group[field.key] != row[field.key]) {
+            // Equal dates are different objects, so compare what is stored.
+            const converter = field.valueConverter
+            if (
+              converter.toJson(group[field.key]) !=
+              converter.toJson(row[field.key])
+            ) {
               finishGroup()
               break
             }
