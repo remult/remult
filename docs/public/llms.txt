@@ -41,7 +41,7 @@
 - [React](https://remult.dev/docs/installation/framework/react): React + Vite frontend integration with experimentalDecorators and a /api proxy to the API server.
 - [Angular](https://remult.dev/docs/installation/framework/angular): Angular frontend integration with proxy.conf.json forwarding /api calls to the separate API server.
 - [Vue](https://remult.dev/docs/installation/framework/vue): Vue + Vite frontend integration with experimentalDecorators and a /api proxy to the API server.
-- [Sveltekit](https://remult.dev/docs/installation/framework/sveltekit): SvelteKit integration via a [...remult] +server.ts route using remultApi from remult/remult-sveltekit.
+- [SvelteKit](https://remult.dev/docs/installation/framework/sveltekit): SvelteKit integration via a [...remult] +server.ts route using remultApi from remult/remult-sveltekit.
 - [Next.js](https://remult.dev/docs/installation/framework/nextjs): Next.js integration via a catch-all dynamic API route calling remultApi from remult/remult-next.
 - [SolidStart](https://remult.dev/docs/installation/framework/solid): SolidStart integration via a catch-all dynamic API route calling remultApi from remult/remult-solid-start.
 - [Nuxt](https://remult.dev/docs/installation/framework/nuxt): Nuxt integration via a server/api catch-all route using remultApi from remult/remult-nuxt.

@@ -86,6 +86,41 @@ export function aggregateTest(
     })
     expect(results[0].date.max!.getFullYear()).toBe(2021)
   })
+  it('groups and counts equal dates as one value', async () => {
+    @Entity('testGroupByDate', { allowApiCrud: true })
+    class testGroupByDate {
+      @Fields.integer()
+      id = 0
+      @Fields.date()
+      at = new Date()
+      @Fields.dateOnly()
+      day = new Date()
+    }
+    const r = await createEntity(testGroupByDate)
+    const first = '2024-01-01T10:00:00Z'
+    const second = '2024-01-02T10:00:00Z'
+    await r.insert(
+      [first, second, first].map((date, i) => ({
+        id: i + 1,
+        at: new Date(date),
+        day: new Date(date),
+      })),
+    )
+    for (const field of ['at', 'day'] as const) {
+      const groups = await r.groupBy({
+        group: [field],
+        sum: ['id'],
+        orderBy: { [field]: 'asc' },
+      })
+      expect(groups.map((x) => [x.$count, x.id.sum])).toEqual([
+        [2, 4],
+        [1, 2],
+      ])
+    }
+    const total = await r.aggregate({ distinctCount: ['at', 'day'] })
+    expect(total.at.distinctCount).toBe(2)
+    expect(total.day.distinctCount).toBe(2)
+  })
   it('avg, min and max are null when there is no value', async () => {
     @Entity('testAggregateNoValues', { allowApiCrud: true })
     class testAggregateNoValues {

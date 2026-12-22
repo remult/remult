@@ -28,7 +28,7 @@ title: string = '';
 
 :::
 
-2. In `+page.svelte`, sorround the `addTask` in a `try-catch` block to capture the error:
+2. In `+page.svelte`, surround the `addTask` in a `try-catch` block to capture the error:
 
 ::: code-group
 
@@ -50,7 +50,7 @@ const addTask = async (event: Event) => {
 
 After the browser is refreshed, try creating a new task or saving an existing one with an empty title - the "**Title: Should not be empty**" error message is displayed.
 
-Sorround all the other functions in `try-catch` in a similar manner and notify the user accordingly.
+Surround all the other functions in `try-catch` in a similar manner and notify the user accordingly.
 
 ### Implicit server-side validation
 
@@ -77,7 +77,7 @@ You should probably update all your code to handle these errors gracefully with 
 
 ## Custom Validation
 
-Remult accords you the ability to easly create your own validation rules.
+Remult accords you the ability to easily create your own validation rules.
 
 The `validate` property allows an arrow function which accepts an instance of the entity to be validated. This function will be called to validate input on both front-end and back-end.
 

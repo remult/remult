@@ -21,7 +21,7 @@ In Remult, you can take advantage of Entity Lifecycle Hooks to add custom logic 
 
       // checking few fields for joint validity
       if (task.completed && task.assignedToId === null){
-        throw new Error(`Task ${task.title} must be assigned to someone before beeing completed.`)
+        throw new Error(`Task ${task.title} must be assigned to someone before being completed.`)
       }
     },
   })
