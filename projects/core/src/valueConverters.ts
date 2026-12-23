@@ -46,12 +46,24 @@ export class ValueConverters {
       if (typeof d === 'string' || typeof d === 'number') d = new Date(d)
       if (d === undefined) return undefined
       if (!d || d == null) return null
-
-      if (d.getHours() == 0)
-        return new Date(d.valueOf() - d.getTimezoneOffset() * 60000)
-          .toISOString()
-          .substring(0, 10)
-      else return d.toISOString().substring(0, 10)
+      if (Number.isNaN(d.getTime())) throw new RangeError('Invalid time value')
+      // A value parsed from a date-only string (or returned by a database)
+      // sits exactly at UTC midnight; keep its UTC calendar date.
+      if (
+        d.getUTCHours() === 0 &&
+        d.getUTCMinutes() === 0 &&
+        d.getUTCSeconds() === 0 &&
+        d.getUTCMilliseconds() === 0
+      )
+        return d.toISOString().substring(0, 10)
+      // Otherwise use the local calendar date, matching `fromJson` (local
+      // midnight) and `displayValue`. Taking the UTC date from
+      // `toISOString` shifts such times (e.g. `new Date()` in the evening
+      // or early morning) to the previous/next day depending on timezone.
+      const pad = (n: number) => String(n).padStart(2, '0')
+      return `${String(d.getFullYear()).padStart(4, '0')}-${pad(
+        d.getMonth() + 1,
+      )}-${pad(d.getDate())}`
     },
     fromJson: (value: string) => {
       if (!value || value == '' || value == '0000-00-00') return null!
