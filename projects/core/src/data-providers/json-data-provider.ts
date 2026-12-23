@@ -37,9 +37,19 @@ class JsonEntityDataProvider implements EntityDataProvider {
     private formatted: boolean,
   ) {}
   groupBy(options?: EntityDataProviderGroupByOptions): Promise<any[]> {
-    return (this.p = this.p.then(() =>
-      this.loadEntityData((dp, save) => dp.groupBy(options)),
-    ))
+    return this.read(options?.where, (dp, where) =>
+      dp.groupBy(options && { ...options, where }),
+    )
+  }
+  // The prepare stage runs before the queue, so it can query this entity.
+  private read<T>(
+    where: Filter | undefined,
+    what: (dp: EntityDataProvider, where: Filter | undefined) => Promise<T>,
+  ): Promise<T> {
+    const prepared = ArrayEntityDataProvider.prepareFilter(this.entity, where)
+    const run = (where: Filter | undefined) =>
+      (this.p = this.p.then(() => this.loadEntityData((dp) => what(dp, where))))
+    return prepared ? prepared.then(run) : run(where)
   }
   async loadEntityData(
     what: (dp: EntityDataProvider, save: () => Promise<void>) => any,
@@ -62,14 +72,12 @@ class JsonEntityDataProvider implements EntityDataProvider {
   }
   p: Promise<any> = Promise.resolve()
   find(options?: EntityDataProviderFindOptions): Promise<any[]> {
-    return (this.p = this.p.then(() =>
-      this.loadEntityData((dp, save) => dp.find(options)),
-    ))
+    return this.read(options?.where, (dp, where) =>
+      dp.find(options && { ...options, where }),
+    )
   }
   count(where: Filter): Promise<number> {
-    return (this.p = this.p.then(() =>
-      this.loadEntityData((dp, save) => dp.count(where)),
-    ))
+    return this.read(where, (dp, where) => dp.count(where!))
   }
 
   update(id: any, data: any): Promise<any> {

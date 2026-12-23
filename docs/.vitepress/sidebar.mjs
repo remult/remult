@@ -315,6 +315,7 @@ export const sidebar = tutorials.reduce(
 
         items: [
           { text: 'Custom/SQL Filters', link: '/docs/custom-filter' },
+          { text: 'Sub Query Filter (isInSelect)', link: '/docs/is-in-select' },
           {
             text: 'Direct Database Access',
             link: '/docs/running-sql-on-the-server',
