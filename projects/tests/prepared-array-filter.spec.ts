@@ -10,6 +10,7 @@ import {
   Relations,
   Remult,
   SqlDatabase,
+  type ClassType,
   type EntityFilter,
 } from '../core/index.js'
 import { BetterSqlite3DataProvider } from '../core/remult-better-sqlite3.js'
@@ -57,7 +58,9 @@ describe('prepared array filter, sql', () => {
         new BetterSqlite3DataProvider(new Database(':memory:')),
       )
       const remult = new Remult(db)
-      await db.ensureSchema(pafEntities.map((x) => remult.repo(x).metadata))
+      await db.ensureSchema(
+        pafEntities.map((x: ClassType<any>) => remult.repo(x).metadata),
+      )
       return remult
     },
     { sql: true },
@@ -168,10 +171,12 @@ describe('array raw filter', () => {
   it('prepare is not called when the filter is not used in a query', async () => {
     const repo = await items()
     let prepare = 0
-    const f = ArrayEntityDataProvider.rawFilterPrepared(() => {
-      prepare++
-      return () => true
-    })
+    const f: EntityFilter<Item> = ArrayEntityDataProvider.rawFilterPrepared(
+      () => {
+        prepare++
+        return () => true
+      },
+    )
     await repo.findId(1)
     await repo.find()
     await Filter.getPreciseValues(repo.metadata, f)
@@ -180,7 +185,7 @@ describe('array raw filter', () => {
     ).toThrowErrorMatchingInlineSnapshot(
       `[Error: database custom is not allowed with api calls.]`,
     )
-    repo.create(f as EntityFilter<Item>)
+    repo.create(f as any)
     expect(prepare).toBe(0)
   })
   it('a failing prepare fails the query and the next query works', async () => {
