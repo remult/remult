@@ -236,7 +236,7 @@ export class DataApi<T = unknown> {
     body: any,
     request: DataApiRequest,
   ) {
-    // 'all' skips the client filter, never the apiPrefilter
+    // 'all' skips the client filter, never the apiPrefilter or the apiPreprocessFilter
     if (body?.where === 'all')
       return await this.buildWhere(undefined!, undefined)
     const where = await this.buildWhere(request, body)
@@ -486,21 +486,30 @@ export class DataApi<T = unknown> {
         },
       })
       f = this.omitFieldsHiddenFromApi(f)
-      if (this.repository.metadata.options.apiPreprocessFilter) {
-        f = await this.repository.metadata.options.apiPreprocessFilter(f, {
-          metadata: this.repository.metadata,
-          getFilterPreciseValues: async (filter?: EntityFilter<any>) => {
-            return Filter.getPreciseValues(
-              this.repository.metadata,
-              filter || f,
-            )
-          },
-        })
-      }
-      where.push(f)
-    }
+      where.push(await this.preprocessFilter(f))
+    } else if (this.repository.metadata.options.apiPreprocessFilter)
+      where.push(await this.preprocessFilter({}))
 
     return { $and: where }
+  }
+
+  private async preprocessFilter(
+    filter: EntityFilter<any>,
+  ): Promise<EntityFilter<any>> {
+    if (this.repository.metadata.options.apiPreprocessFilter) {
+      return await this.repository.metadata.options.apiPreprocessFilter(
+        filter,
+        {
+          metadata: this.repository.metadata,
+          getFilterPreciseValues: async (filterToInspect?: EntityFilter<any>) =>
+            Filter.getPreciseValues(
+              this.repository.metadata,
+              filterToInspect || filter,
+            ),
+        },
+      )
+    }
+    return filter
   }
 
   // A hidden field is not on the api, same as a field that is not on the entity.
@@ -538,14 +547,16 @@ export class DataApi<T = unknown> {
     transactional = false,
   ) {
     try {
-      var where: EntityFilter<any>[] = [
-        this.repository.metadata.idMetadata.getIdFilter(id),
-      ]
+      const { idMetadata } = this.repository.metadata
+      var where: EntityFilter<any>[] = [idMetadata.getIdFilter(id)]
       if (this.repository.metadata.options.apiPrefilter) {
         if (typeof this.repository.metadata.options.apiPrefilter === 'function')
           where.push(await this.repository.metadata.options.apiPrefilter())
         else where.push(this.repository.metadata.options.apiPrefilter)
       }
+      // its own copy, so the callback can't change the id condition
+      if (this.repository.metadata.options.apiPreprocessFilter)
+        where.push(await this.preprocessFilter(idMetadata.getIdFilter(id)))
 
       const run = async (repository: Repository<T>) =>
         await repository
@@ -575,7 +586,7 @@ export class DataApi<T = unknown> {
       else await run(this.repository)
       return true
     } catch (err: any) {
-      response.error(err, this.repository.metadata)
+      this.handleError(response, err)
       return false
     }
   }

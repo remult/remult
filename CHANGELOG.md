@@ -1,5 +1,11 @@
 All notable changes to this project will be documented in this file.
 
+## [3.5.3] - [2026-12-23]
+
+### Security
+
+- `apiPreprocessFilter` was skipped on get, update and delete by id, and on `updateMany` / `deleteMany` with `where: 'all'`, so an API caller could read, change or delete rows it was meant to block ([GHSA-cc6j-xhg9-8j6p](https://github.com/remult/remult/security/advisories/GHSA-cc6j-xhg9-8j6p)). It now runs on all of them. If yours throws when a field is missing from the filter, requests by id (including saving a row from the frontend) now get a 403: narrow the filter instead ([docs](https://remult.dev/docs/access-control#preprocessing-filters-for-api-requests)).
+
 ## [3.5.2] - [2026-12-22]
 
 ### Fixed
