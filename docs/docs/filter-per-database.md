@@ -269,30 +269,31 @@ import {
   ArrayEntityDataProvider,
   SqlDatabase,
   dbNamesOf,
+  repo,
+  type ClassType,
   type EntityFilter,
-  type Repository,
 } from 'remult'
 
 export function isInSelect<entityType, otherType>(
-  repo: Repository<entityType>,
+  entity: ClassType<entityType>,
   field: keyof entityType & string,
-  otherRepo: Repository<otherType>,
+  other: ClassType<otherType>,
   otherField: keyof otherType & string,
   where: EntityFilter<otherType>,
 ): EntityFilter<entityType> {
   return {
     $and: [
       SqlDatabase.rawFilter(async ({ filterToRaw }) => {
-        const db = await dbNamesOf(repo)
-        const other = await dbNamesOf(otherRepo)
+        const db = await dbNamesOf(entity)
+        const otherDb = await dbNamesOf(other)
         return `${db.$dbNameOf(field)} in (
-          select ${other.$dbNameOf(otherField)} from ${other}
-          where ${await filterToRaw(otherRepo, where)})`
+          select ${otherDb.$dbNameOf(otherField)} from ${otherDb}
+          where ${await filterToRaw(other, where)})`
       }),
       ArrayEntityDataProvider.rawFilterPrepared(async ({ dbNames }) => {
-        const { valueConverter } = otherRepo.fields.find(otherField)
+        const { valueConverter } = repo(other).fields.find(otherField)
         const values = new Set(
-          (await otherRepo.find({ where })).map((row) =>
+          (await repo(other).find({ where })).map((row) =>
             valueConverter.toJson(row[otherField]),
           ),
         )
@@ -309,9 +310,7 @@ export function isInSelect<entityType, otherType>(
 ```ts
 static hasProducts = Filter.createCustom<Order, { productIds: number[] }>(
   ({ productIds }) =>
-    isInSelect(repo(Order), 'id', repo(OrderItem), 'orderId', {
-      productId: productIds,
-    }),
+    isInSelect(Order, 'id', OrderItem, 'orderId', { productId: productIds }),
 )
 ```
 
