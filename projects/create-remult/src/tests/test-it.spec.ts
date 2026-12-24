@@ -1,6 +1,7 @@
 import { expect, test, describe } from "vitest";
 import spawn from "cross-spawn";
 import fs from "fs";
+import os from "os";
 import { emptyDir } from "../utils/empty-dir";
 import { setTimeout } from "timers/promises";
 import {
@@ -465,6 +466,48 @@ describe.sequential("test-write-react stuff", async () => {
         }
         "
       `);
+  });
+  test.each([
+    { name: "MySQL", db: DATABASES.mysql, withKnex: true },
+    { name: "MSSQL", db: DATABASES.mssql, withKnex: true },
+    { name: "JSON", db: DATABASES.json, withKnex: false },
+  ])("generates a Next.js 15 config for $name", ({ db, withKnex }) => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "create-remult-next-"));
+    try {
+      fs.mkdirSync(path.join(root, "src", "app"), { recursive: true });
+      const configPath = path.join(root, "next.config.mjs");
+      const originalConfig = fs.readFileSync(
+        "templates/nextjs/next.config.mjs",
+        "utf8",
+      );
+      fs.writeFileSync(configPath, originalConfig);
+      fs.writeFileSync(
+        path.join(root, "package.json"),
+        JSON.stringify({
+          dependencies: "dependencies" in db ? db.dependencies : {},
+        }),
+      );
+
+      nextJs.writeFiles!({
+        ...basicArgs,
+        root,
+        db,
+        authInfo: null,
+        framework: nextJs,
+        server: nextJs.serverInfo!,
+      });
+
+      const generatedConfig = fs.readFileSync(configPath, "utf8");
+      if (withKnex) {
+        expect(generatedConfig).toContain('serverExternalPackages: ["knex"]');
+        expect(generatedConfig).not.toContain("experimental");
+        expect(generatedConfig).not.toContain("serverComponentsExternalPackages");
+      } else {
+        expect(generatedConfig).toBe(originalConfig);
+      }
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
   });
   test.sequential("remove .js", () => {
     expect(
