@@ -180,7 +180,8 @@ export class ArrayEntityDataProvider implements EntityDataProvider {
       count++
       first = false
     }
-    finishGroup()
+    // As in SQL, only an aggregate without a group has a row when nothing matches.
+    if (count || !options?.group?.length) finishGroup()
     if (options?.orderBy) {
       result.sort((a, b) => {
         for (const x of options.orderBy!) {

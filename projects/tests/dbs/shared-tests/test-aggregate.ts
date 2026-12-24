@@ -142,6 +142,22 @@ export function aggregateTest(
       expect(result.price).toEqual({ sum: 0, avg: null, min: null, max: null })
     }
   })
+  it('returns no groups when no row matches', async () => {
+    const r = await repo()
+    const where = { country: 'none' }
+    expect(
+      await r.groupBy({ group: ['country'], sum: ['salary'], where }),
+    ).toEqual([])
+    expect(
+      await r.groupBy({
+        group: ['country', 'city'],
+        orderBy: { $count: 'desc' },
+        limit: 2,
+        page: 1,
+        where,
+      }),
+    ).toEqual([])
+  })
   async function repo() {
     const cat = await createEntity(Category)
     const c = await cat.insert([
