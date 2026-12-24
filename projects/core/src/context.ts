@@ -288,7 +288,25 @@ export class Remult {
   subscriptionServer?: SubscriptionServer
   /* @internal*/
   liveQueryPublisher: LiveQueryChangesListener = {
-    itemChanged: async () => {},
+    itemChanged: async (entityKey) => this.reportWrite(entityKey),
+  }
+  /* @internal*/
+  writeListeners = new Set<(entityKey: string) => void>()
+  /**
+   * Calls `listener` with the key of each entity this remult saves or deletes, once the write's
+   * transaction commits. A write after a finished transaction in the same request would never be
+   * reported, since `doTransaction` leaves its buffering publisher in place.
+   * @returns a function that stops listening
+   */
+  onWrite(listener: (entityKey: string) => void): Unsubscribe {
+    this.writeListeners.add(listener)
+    return () => {
+      this.writeListeners.delete(listener)
+    }
+  }
+  /* @internal*/
+  reportWrite(entityKey: string) {
+    this.writeListeners.forEach((listener) => listener(entityKey))
   }
 
   //@ts-ignore // type error of typescript regarding args that doesn't appear in my normal development
