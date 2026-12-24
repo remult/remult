@@ -648,6 +648,25 @@ export function aggregateTest(
       })
       expect(results.length).toBe(2)
     })
+    it('should return each group once when going through the pages', async () => {
+      const r = await repo()
+      const pages: string[][] = []
+      for (const page of [1, 2, 3, 4]) {
+        const groups = await r.groupBy({
+          group: ['country'],
+          orderBy: { country: 'desc' },
+          limit: 2,
+          page,
+        })
+        pages.push(groups.map((x) => x.country))
+      }
+      expect(pages).toEqual([
+        ['uk', 'spain'],
+        ['italy', 'germany'],
+        ['france'],
+        [],
+      ])
+    })
 
     it('should support limit and page without an explicit orderBy', async () => {
       // Regression: groupBy paging without an orderBy produced invalid SQL on
