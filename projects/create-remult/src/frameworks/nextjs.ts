@@ -33,11 +33,9 @@ export const nextJs: Framework = {
         path.join(root, "next.config.mjs"),
         `/** @type {import('next').NextConfig} */
 const nextConfig = {
-  experimental: {
-    serverComponentsExternalPackages: [${externalPackages
+  serverExternalPackages: [${externalPackages
       .map((x) => `"${x}"`)
       .join(",")}],
-  },
 };
 
 export default nextConfig;
