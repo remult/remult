@@ -31,6 +31,56 @@ export class ArrayEntityDataProvider implements EntityDataProvider {
       },
     }
   }
+  /**
+   * Like `rawFilter`, with a prepare stage that runs once per query and returns the per row predicate.
+   * @example
+   * ArrayEntityDataProvider.rawFilterPrepared(async ({ dbNames }) => {
+   *   const ids = new Set(
+   *     (await repo(Order).find({ where: { status: 'open' } })).map((o) => o.customerId),
+   *   )
+   *   return (row) => ids.has(row[dbNames.$dbNameOf('id')])
+   * })
+   */
+  static rawFilterPrepared(
+    prepare: CustomArrayFilterPrepare,
+  ): EntityFilter<any> {
+    return {
+      [customDatabaseFilterToken]: {
+        prepareArrayFilter: prepare,
+      },
+    }
+  }
+  // Runs the prepare stage of prepared raw filters, undefined when there are none.
+  //@internal
+  static prepareFilter(
+    entity: EntityMetadata,
+    where: Filter | undefined,
+  ): Promise<Filter> | undefined {
+    if (!where) return undefined
+    const c = new PreparedArrayFilterCollector()
+    where.__applyToConsumer(c)
+    if (!c.found.size) return undefined
+    return (async () => {
+      const dbNames = await dbNamesOf(entity, (x) => x)
+      const prepared: PreparedArrayFilters = new Map()
+      await Promise.all(
+        [...c.found].map(async (f) => {
+          const filter = await f.prepareArrayFilter({
+            entityMetadata: entity,
+            dbNames,
+          })
+          if (typeof filter !== 'function')
+            throw new Error(
+              'ArrayEntityDataProvider.rawFilterPrepared: prepare should return a function that gets a row and returns a boolean',
+            )
+          prepared.set(f, { arrayFilter: filter })
+        }),
+      )
+      return new Filter((x) =>
+        where.__applyToConsumer(new PreparedArrayFilterReplacer(x, prepared)),
+      )
+    })()
+  }
 
   constructor(
     private entity: EntityMetadata,
@@ -235,6 +285,8 @@ export class ArrayEntityDataProvider implements EntityDataProvider {
     }
   }
   async count(where?: Filter): Promise<number> {
+    const prepared = ArrayEntityDataProvider.prepareFilter(this.entity, where)
+    if (prepared) where = await prepared
     let rows = this.rows()
     const names = await this.init()
     let j = 0
@@ -250,6 +302,11 @@ export class ArrayEntityDataProvider implements EntityDataProvider {
     return j
   }
   async find(options?: EntityDataProviderFindOptions): Promise<any[]> {
+    const prepared = ArrayEntityDataProvider.prepareFilter(
+      this.entity,
+      options?.where,
+    )
+    if (prepared) options = { ...options, where: await prepared }
     let rows = this.rows()
     const dbNames = await this.init()
     if (options) {
@@ -419,9 +476,23 @@ class FilterConsumerBridgeToObject implements FilterConsumer {
     private row: any,
     private dbNames: EntityDbNamesBase,
   ) {}
-  databaseCustom(databaseCustom: CustomArrayFilterObject): void {
-    if (databaseCustom && databaseCustom.arrayFilter) {
-      if (!databaseCustom.arrayFilter(this.row)) this.ok = false
+  databaseCustom(
+    databaseCustom: Partial<
+      CustomArrayFilterObject & CustomPreparedArrayFilterObject
+    >,
+  ): void {
+    if (!databaseCustom) return
+    if (databaseCustom.prepareArrayFilter)
+      throw new Error(
+        'ArrayEntityDataProvider.rawFilterPrepared: the filter was not prepared for this query',
+      )
+    if (databaseCustom.arrayFilter) {
+      const result: any = databaseCustom.arrayFilter(this.row)
+      if (!result) this.ok = false
+      else if (typeof result.then === 'function')
+        throw new Error(
+          'ArrayEntityDataProvider.rawFilter: the filter returned a promise, for async work use ArrayEntityDataProvider.rawFilterPrepared',
+        )
     }
   }
   custom(key: string, customItem: any): void {
@@ -545,4 +616,111 @@ class FilterConsumerBridgeToObject implements FilterConsumer {
 export type CustomArrayFilter = (item: any) => boolean
 export interface CustomArrayFilterObject {
   arrayFilter: CustomArrayFilter
+}
+export interface CustomArrayFilterPrepareArgs {
+  entityMetadata: EntityMetadata
+  dbNames: EntityDbNamesBase
+}
+export type CustomArrayFilterPrepare = (
+  args: CustomArrayFilterPrepareArgs,
+) => CustomArrayFilter | Promise<CustomArrayFilter>
+export interface CustomPreparedArrayFilterObject {
+  prepareArrayFilter: CustomArrayFilterPrepare
+}
+type PreparedArrayFilters = Map<
+  CustomPreparedArrayFilterObject,
+  CustomArrayFilterObject
+>
+
+class PreparedArrayFilterCollector implements FilterConsumer {
+  found = new Set<CustomPreparedArrayFilterObject>()
+  databaseCustom(databaseCustom: Partial<CustomPreparedArrayFilterObject>) {
+    if (databaseCustom?.prepareArrayFilter)
+      this.found.add(databaseCustom as CustomPreparedArrayFilterObject)
+  }
+  or(orElements: Filter[]) {
+    for (const element of orElements) element.__applyToConsumer(this)
+  }
+  not(element: Filter) {
+    element.__applyToConsumer(this)
+  }
+  custom() {}
+  isNull() {}
+  isNotNull() {}
+  isIn() {}
+  isEqualTo() {}
+  isDifferentFrom() {}
+  isGreaterOrEqualTo() {}
+  isGreaterThan() {}
+  isLessOrEqualTo() {}
+  isLessThan() {}
+  containsCaseInsensitive() {}
+  notContainsCaseInsensitive() {}
+  startsWithCaseInsensitive() {}
+  endsWithCaseInsensitive() {}
+}
+
+class PreparedArrayFilterReplacer implements FilterConsumer {
+  constructor(
+    private to: FilterConsumer,
+    private prepared: PreparedArrayFilters,
+  ) {}
+  private wrap(filter: Filter) {
+    return new Filter((x) =>
+      filter.__applyToConsumer(
+        new PreparedArrayFilterReplacer(x, this.prepared),
+      ),
+    )
+  }
+  databaseCustom(databaseCustom: any) {
+    this.to.databaseCustom(this.prepared.get(databaseCustom) ?? databaseCustom)
+  }
+  or(orElements: Filter[]) {
+    this.to.or(orElements.map((x) => this.wrap(x)))
+  }
+  not(element: Filter) {
+    this.to.not(this.wrap(element))
+  }
+  custom(key: string, customItem: any) {
+    this.to.custom(key, customItem)
+  }
+  isNull(col: FieldMetadata) {
+    this.to.isNull(col)
+  }
+  isNotNull(col: FieldMetadata) {
+    this.to.isNotNull(col)
+  }
+  isIn(col: FieldMetadata, val: any[]) {
+    this.to.isIn(col, val)
+  }
+  isEqualTo(col: FieldMetadata, val: any) {
+    this.to.isEqualTo(col, val)
+  }
+  isDifferentFrom(col: FieldMetadata, val: any) {
+    this.to.isDifferentFrom(col, val)
+  }
+  isGreaterOrEqualTo(col: FieldMetadata, val: any) {
+    this.to.isGreaterOrEqualTo(col, val)
+  }
+  isGreaterThan(col: FieldMetadata, val: any) {
+    this.to.isGreaterThan(col, val)
+  }
+  isLessOrEqualTo(col: FieldMetadata, val: any) {
+    this.to.isLessOrEqualTo(col, val)
+  }
+  isLessThan(col: FieldMetadata, val: any) {
+    this.to.isLessThan(col, val)
+  }
+  containsCaseInsensitive(col: FieldMetadata, val: any) {
+    this.to.containsCaseInsensitive(col, val)
+  }
+  notContainsCaseInsensitive(col: FieldMetadata, val: any) {
+    this.to.notContainsCaseInsensitive(col, val)
+  }
+  startsWithCaseInsensitive(col: FieldMetadata, val: any) {
+    this.to.startsWithCaseInsensitive(col, val)
+  }
+  endsWithCaseInsensitive(col: FieldMetadata, val: any) {
+    this.to.endsWithCaseInsensitive(col, val)
+  }
 }
