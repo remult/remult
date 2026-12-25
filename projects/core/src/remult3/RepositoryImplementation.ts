@@ -1043,6 +1043,7 @@ export class RepositoryImplementation<entityType>
     )
     const select = loadOptions?.select
     let fieldsExcludedBySelect: Set<string> | undefined = undefined
+    let partialLoad: PartialLoad | undefined = undefined
     if (select) {
       const selected = new Set(
         Object.keys(select).filter((x) => (select as any)[x]),
@@ -1053,16 +1054,20 @@ export class RepositoryImplementation<entityType>
           .map((f) => f.key)
           .filter((key) => !selected.has(key)),
       )
+      partialLoad = buildPartialLoad(
+        this._entity.prototype,
+        this.metadata.fields.toArray(),
+        selected,
+      )
     }
-    let result = await promiseAll(
-      rawRows,
-      async (r) =>
-        await this._mapRawDataToResult(
-          r,
-          loadFields,
-          excludeRelationMembers,
-          fieldsExcludedBySelect,
-        ),
+    let result = await promiseAll(rawRows, (r) =>
+      this._mapRawDataToResult(
+        r,
+        loadFields,
+        excludeRelationMembers,
+        fieldsExcludedBySelect,
+        partialLoad,
+      ),
     )
     const fields = this.metadata.fields.toArray()
     this._populateRelationsForFields(fields, loadOptions, result, loader)
@@ -1228,6 +1233,7 @@ export class RepositoryImplementation<entityType>
     loadFields?: FieldMetadata[],
     excludeRelationMembers?: Set<string>,
     fieldsExcludedBySelect?: Set<string>,
+    partialLoad?: PartialLoad,
   ) {
     let x = new this._entity(this._remult)
     let helper = new rowHelperImplementation(
@@ -1244,8 +1250,14 @@ export class RepositoryImplementation<entityType>
       //I've used define property to hide this member from console.lo g
       get: () => helper,
     })
-    await helper.loadDataFrom(r, loadFields)
-    helper.saveOriginalData()
+    if (partialLoad && !canLoadPartially(partialLoad, r, x))
+      partialLoad = undefined
+    await helper.loadDataFrom(r, loadFields, partialLoad)
+    helper.saveOriginalData(
+      partialLoad && !hasOwnKeyIn(x, partialLoad.skipped)
+        ? partialLoad.fields
+        : undefined,
+    )
 
     return x
   }
@@ -1598,6 +1610,61 @@ export function createOldEntity<T>(entity: ClassType<T>, remult: Remult) {
   )
 }
 
+// Same result as JSON.parse(JSON.stringify(val)), without the round trip for primitives.
+function jsonCopy(val: any) {
+  switch (typeof val) {
+    case 'string':
+    case 'boolean':
+      return val
+    case 'number':
+      return Number.isFinite(val) ? val + 0 : null
+  }
+  return JSON.parse(JSON.stringify(val))
+}
+
+// What a partial `select` lets a row load skip: `skipped` fields have no data, no relation and no lookup.
+// Skipping one is only the same as loading it when neither the raw row nor the instance holds anything for it.
+interface PartialLoad {
+  prototype: any
+  selected: Set<string>
+  fields: FieldMetadata[]
+  skipped: Set<string>
+}
+function buildPartialLoad(
+  prototype: any,
+  allFields: FieldMetadata[],
+  selected: Set<string>,
+): PartialLoad | undefined {
+  const fields: FieldMetadata[] = []
+  const skipped = new Set<string>()
+  for (const f of allFields) {
+    if (f.key in prototype) return undefined
+    if (
+      selected.has(f.key) ||
+      getEntitySettings(f.valueType, false) ||
+      getRelationFieldInfo(f)
+    )
+      fields.push(f)
+    else skipped.add(f.key)
+  }
+  // The per row checks cost about as much as loading a few fields.
+  if (skipped.size < 16) return undefined
+  return { prototype, selected, fields, skipped }
+}
+function canLoadPartially(p: PartialLoad, rawRow: any, instance: any) {
+  if (Object.getPrototypeOf(instance) !== p.prototype) return false
+  const proto = Object.getPrototypeOf(rawRow)
+  if (proto !== Object.prototype && proto !== null) return false
+  for (const key of Object.getOwnPropertyNames(rawRow))
+    if (!p.selected.has(key)) return false
+  return true
+}
+function hasOwnKeyIn(o: any, keys: Set<string>) {
+  for (const key of Object.getOwnPropertyNames(o))
+    if (keys.has(key)) return true
+  return false
+}
+
 abstract class rowHelperBase<T> {
   _error?: string
   get error() {
@@ -1824,9 +1891,9 @@ abstract class rowHelperBase<T> {
     this._subscribers?.reportObserved()
     return !!this.error || this.errors != undefined
   }
-  copyDataToObject(isNew: boolean = false) {
+  copyDataToObject(isNew: boolean = false, fields = this.fieldsMetadata) {
     let d: any = {}
-    for (const col of this.fieldsMetadata) {
+    for (const col of fields) {
       let lu = this.lookups.get(col.key)
       let val: any = undefined
       const rel = getRelationFieldInfo(col)
@@ -1843,9 +1910,12 @@ abstract class rowHelperBase<T> {
       }
       if (!rel || rel.type === 'reference') {
         if (val !== undefined) {
-          val = col.valueConverter.toJson(val)
-          if (val !== undefined && val !== null)
-            val = col.valueConverter.fromJson(JSON.parse(JSON.stringify(val)))
+          if (col instanceof columnDefsImpl) val = col._copyValue(val)
+          else {
+            val = col.valueConverter.toJson(val)
+            if (val !== undefined && val !== null)
+              val = col.valueConverter.fromJson(jsonCopy(val))
+          }
         }
         d[col.key] = val
       }
@@ -1853,8 +1923,8 @@ abstract class rowHelperBase<T> {
     return d
   }
   originalValues: any = {}
-  saveOriginalData() {
-    this.originalValues = this.copyDataToObject()
+  saveOriginalData(fields?: FieldMetadata[]) {
+    this.originalValues = this.copyDataToObject(false, fields)
     this.saveMoreOriginalData()
   }
   saveMoreOriginalData() {}
@@ -2301,9 +2371,18 @@ export class rowHelperImplementation<T>
     this._wasDeleted = true
   }
 
-  async loadDataFrom(data: any, loadItems?: FieldMetadata[]) {
+  async loadDataFrom(
+    data: any,
+    loadItems?: FieldMetadata[],
+    partial?: PartialLoad,
+  ) {
     batchRefChanges(() => {
-      for (const col of this.info.fields) {
+      if (partial)
+        for (const key of Object.getOwnPropertyNames(this.instance))
+          if (partial.skipped.has(key))
+            if (!Reflect.deleteProperty(this.instance as object, key))
+              this.instance[key as keyof T] = undefined!
+      for (const col of partial ? partial.fields : this.info.fieldsMetadata) {
         if (this.lookups.has(col.key) || getRelationFieldInfo(col)) continue
         if (data[col.key] === undefined) {
           if (!Reflect.deleteProperty(this.instance as object, col.key))
@@ -2311,19 +2390,21 @@ export class rowHelperImplementation<T>
         } else this.instance[col.key as keyof T] = data[col.key]
       }
     })
-    for (const col of this.info.fields) {
-      let lu = this.lookups.get(col.key)
-      if (lu) {
-        lu.id = data[col.key]
-        if (loadItems === undefined) {
-          if (!col.options.lazy && !getRelationFieldInfo(col))
-            await lu.waitLoad()
-        } else {
-          if (loadItems.includes(col)) await lu.waitLoad()
+    if (this.lookups.size)
+      for (const col of this.info.fields) {
+        let lu = this.lookups.get(col.key)
+        if (lu) {
+          lu.id = data[col.key]
+          if (loadItems === undefined) {
+            if (!col.options.lazy && !getRelationFieldInfo(col))
+              await lu.waitLoad()
+          } else {
+            if (loadItems.includes(col)) await lu.waitLoad()
+          }
         }
       }
-    }
-    await this.calcServerExpression()
+    const calc = this.calcServerExpression()
+    if (calc) await calc
     this.id = this.getId()
   }
   id?: any
@@ -2332,20 +2413,31 @@ export class rowHelperImplementation<T>
     return this.originalId
   }
 
-  private async calcServerExpression() {
-    if (!this.repo._dataProvider.isProxy)
+  // Returns nothing when there is nothing to calculate, so loading a row does not wait for it.
+  private calcServerExpression() {
+    if (!this.repo._dataProvider.isProxy) {
       //y2 should be changed to be based on data provider - consider naming
-      for (const col of this.info.fieldsMetadata) {
-        if (
-          col.options.serverExpression &&
-          !this._fieldsExcludedBySelect?.has(col.key)
-        ) {
-          const result = (await col.options.serverExpression(
-            this.instance,
-          )) as any
-          if (result !== undefined) this.instance[col.key as keyof T] = result
-        }
+      const fields = this.info.fieldsMetadata
+      for (let i = 0; i < fields.length; i++)
+        if (fields[i].options.serverExpression)
+          return this.calcServerExpressionFrom(i)
+    }
+    return undefined
+  }
+  private async calcServerExpressionFrom(start: number) {
+    const fields = this.info.fieldsMetadata
+    for (let i = start; i < fields.length; i++) {
+      const col = fields[i]
+      if (
+        col.options.serverExpression &&
+        !this._fieldsExcludedBySelect?.has(col.key)
+      ) {
+        const result = (await col.options.serverExpression(
+          this.instance,
+        )) as any
+        if (result !== undefined) this.instance[col.key as keyof T] = result
       }
+    }
   }
 
   isNew(): boolean {
@@ -2801,7 +2893,8 @@ export class columnDefsImpl implements FieldMetadata {
   ) {
     this.options = this.settings
     this.target = this.settings.target!
-    this.valueConverter = new Proxy(this.settings.valueConverter ?? {}, {
+    this._converter = this.settings.valueConverter ?? {}
+    this.valueConverter = new Proxy(this._converter, {
       get: (target: any, prop) => {
         let result = target[prop]
         if (typeof result === 'function') {
@@ -2809,17 +2902,7 @@ export class columnDefsImpl implements FieldMetadata {
             try {
               return target[prop](...args)
             } catch (err: any) {
-              const error = `${String(
-                prop,
-              )} failed for value ${args?.[0]}. Error: ${
-                typeof err === 'string' ? err : err.message
-              }`
-              throw new EntityError({
-                message: this.label + ': ' + error,
-                modelState: {
-                  [this.key]: error,
-                },
-              })
+              throw this._converterError(prop, args?.[0], err)
             }
           }
         }
@@ -2842,6 +2925,73 @@ export class columnDefsImpl implements FieldMetadata {
       remult,
       entityDefs,
     )
+  }
+  private _converter: any
+  private _converterError(prop: PropertyKey, val: any, err: any) {
+    const error = `${String(prop)} failed for value ${val}. Error: ${
+      typeof err === 'string' ? err : err.message
+    }`
+    return new EntityError({
+      message: this.label + ': ' + error,
+      modelState: {
+        [this.key]: error,
+      },
+    })
+  }
+  // What a row keeps as the original of a value: fromJson(JSON.parse(JSON.stringify(toJson(val)))).
+  // Skips the round trip where a built in converter is known to give the value back, and the proxy elsewhere.
+  /*@internal*/
+  _copyValue(val: any) {
+    const c = this._converter
+    const toJson = c.toJson
+    const fromJson = c.fromJson
+    const b = ValueConverters
+    switch (typeof val) {
+      case 'string':
+        if (toJson === b.String.toJson && fromJson === b.String.fromJson)
+          return val
+        break
+      case 'boolean':
+        if (toJson === b.Boolean.toJson && fromJson === b.Boolean.fromJson)
+          return val
+        break
+      case 'number':
+        if (
+          fromJson === b.Number.fromJson &&
+          (toJson === b.Number.toJson
+            ? Number.isFinite(val)
+            : toJson === b.Integer.toJson && Number.isInteger(val))
+        )
+          return val + 0
+        break
+      case 'object':
+        if (
+          val instanceof Date &&
+          toJson === b.Date.toJson &&
+          fromJson === b.Date.fromJson &&
+          !isNaN(val.getTime())
+        )
+          return new Date(val.getTime())
+    }
+    if (typeof toJson !== 'function' || typeof fromJson !== 'function') {
+      val = this.valueConverter.toJson(val)
+      if (val !== undefined && val !== null)
+        val = this.valueConverter.fromJson(jsonCopy(val))
+      return val
+    }
+    let json: any
+    try {
+      json = c.toJson(val)
+    } catch (err: any) {
+      throw this._converterError('toJson', val, err)
+    }
+    if (json === undefined || json === null) return json
+    json = jsonCopy(json)
+    try {
+      return c.fromJson(json)
+    } catch (err: any) {
+      throw this._converterError('fromJson', json, err)
+    }
   }
   apiUpdateAllowed(item?: any): boolean {
     if (this.options.allowApiUpdate === undefined) return true
