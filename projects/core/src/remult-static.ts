@@ -2,6 +2,7 @@ import type { ClassType } from '../classType.js'
 import type { ClassHelper, Remult, RemultAsyncLocalStorage } from './context.js'
 import type { DataProvider } from './data-interfaces.js'
 import type { columnInfo } from './remult3/columnInfo.js'
+import type { flags } from './remult3/remult3.js'
 import type { BackendMethodSerializer } from './server-action.js'
 import type { NullSort } from './sort.js'
 
@@ -30,6 +31,7 @@ let x = {
   fieldOptionsEnricher: undefined as unknown as any,
   labelTransformer: undefined as unknown as any,
   nullSort: undefined as unknown as typeof NullSort,
+  flags: undefined as Partial<typeof flags> | undefined,
   defaultIdFactory: undefined as unknown as () => string,
   defaultDataProvider: () =>
     undefined as unknown as Promise<DataProvider | undefined>,

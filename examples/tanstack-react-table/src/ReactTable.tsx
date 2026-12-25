@@ -234,6 +234,8 @@ function Filter({
     const filterValue = columnFilterValue as NumberFilterValue;
     function setFilter(filter: NumberFilterValue) {
       filter = { ...filterValue, ...filter };
+      if (filter.$gte === undefined) delete filter.$gte;
+      if (filter.$lte === undefined) delete filter.$lte;
       if (filter.$gte === undefined && filter.$lte === undefined) {
         setColumnFilterValue(undefined);
       } else {

@@ -59,7 +59,7 @@ export function useRemultReactTableServerSidePagingSortingAndFiltering<
       //@ts-expect-error typing unknown stuff
       where[id] = value?.[0] as ValueFilter<any>
     }
-    return { $and: [where, props?.fixedWhere!] } as EntityFilter<entityType>
+    return { $and: [where, props?.fixedWhere ?? {}] } as EntityFilter<entityType>
   }, [JSON.stringify(columnFilters)])
 
   useEffect(() => {

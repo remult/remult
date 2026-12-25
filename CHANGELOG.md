@@ -1,5 +1,24 @@
 All notable changes to this project will be documented in this file.
 
+## [3.6.0] - Unreleased
+
+### Breaking
+
+- `undefined` in a filter throws, where it used to silently drop the condition. That was an easy mistake to make and a hard one to notice: with a missing `id`, `findFirst({ id })` returned the first row, and `deleteMany({ where: { id } })` on the backend deleted every row. It covers field values, operators, `$and` / `$or` items, `$not`, `upsert`, and filters returned from `apiPrefilter` and `backendPrefilter`. Use the new `Filter.skip` to leave a condition out ([docs](https://remult.dev/docs/entityFilter#undefined-values)). To opt out: `flags.ignoreUndefinedInFilter = true` for values, `flags.ignoreUndefinedInAndOr = true` for `$and` / `$or` items (`remult/internals`).
+- `apiPreprocessFilter`, `backendPreprocessFilter` and custom filters that return `undefined` throw, where they used to return all rows. A prefilter can still return `undefined` for no filter.
+- `undefined` in a list matches nothing: on a nullable field, `{ owner: [undefined] }` used to match the rows without a value.
+- An API filter with a value that is not in the value list gets a 400, where `?status=bogus` used to return all rows.
+
+### Added
+
+- `Filter.skip`: a filter value that means "don't filter by this".
+
+### Fixed
+
+- `deleteMany` and `updateMany` refuse filters that have no actual condition, such as `{ id: undefined }`, also when opted out.
+- From the frontend, `{ status: null }` on a value list field returned all rows.
+- `insert` with `preventDefault()` in `saving`, on a row without an id, loaded another row into it.
+
 ## [3.5.3] - [2026-12-23]
 
 ### Security

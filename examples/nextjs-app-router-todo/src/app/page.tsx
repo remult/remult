@@ -18,11 +18,7 @@ export default function Page() {
     if (session.status === "unauthenticated") signIn()
     else if (session.status === "authenticated")
       return taskRepo
-        .liveQuery({
-          where: {
-            completed: undefined
-          }
-        })
+        .liveQuery()
         .subscribe((info) => setTasks(info.applyChanges))
   }, [session])
   if (session.status !== "authenticated") return <></>
