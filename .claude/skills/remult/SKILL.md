@@ -290,6 +290,21 @@ await repo(Order).find({ where: Order.activeIn({ year: 2024 }) })
 
 The arg generic types the call site; the filter body always runs on the server.
 
+## Optional filters - `Filter.skip`
+
+`undefined` in a filter throws (remult 3.6+), so a missing value never turns into "all rows". Leave a condition out with `Filter.skip`, never with `undefined`:
+
+```ts
+await repo(Task).find({
+  where: {
+    status: status ? status : Filter.skip,
+    ownerId: ownerId ?? Filter.skip,
+  },
+})
+```
+
+For a value that has to be there (an id, an owner), don't skip it: let the error show the missing value. `{}` and no `where` return all rows, `null` matches rows without a value.
+
 ## Computed Fields - `sqlExpression`
 
 Fields backed by a SQL expression instead of a physical column. Filterable and sortable in one round-trip, no row loading.

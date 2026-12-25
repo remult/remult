@@ -10,7 +10,7 @@ import type {
 import type { AllowedForInstance } from '../context.js'
 import { Remult } from '../context.js'
 import type { EntityOptions } from '../entity.js'
-import { Filter } from '../filter/filter-interfaces.js'
+import { assertDefined, Filter } from '../filter/filter-interfaces.js'
 import { Sort, isNullFirstSort } from '../sort.js'
 import {
   GroupByCountMember,
@@ -742,6 +742,8 @@ export class RepositoryImplementation<entityType>
   async upsert(
     options: UpsertOptions<entityType> | UpsertOptions<entityType>[],
   ): Promise<any> {
+    for (const { where } of Array.isArray(options) ? options : [options])
+      for (const key in where) assertDefined(this.metadata, where[key], key)
     if (this._dataProvider.isProxy) {
       let rawRows = await (
         this._edp as any as ProxyEntityDataProvider
@@ -1527,13 +1529,15 @@ export class RepositoryImplementation<entityType>
               Filter.getPreciseValues(this.metadata, filter || safeWhere),
           },
         )
+        assertDefined(this.metadata, safeWhere, 'backendPreprocessFilter')
       }
       if (this.metadata.options.backendPrefilter) {
         let z = safeWhere
         safeWhere = {
           $and: [
             z,
-            await Filter.resolve(this.metadata.options.backendPrefilter),
+            (await Filter.resolve(this.metadata.options.backendPrefilter)) ??
+              {},
           ],
         } as EntityFilter<entityType>
       }
@@ -2256,7 +2260,10 @@ export class rowHelperImplementation<T>
 
   private async getIdFilter(): Promise<Filter> {
     return await this.repo._translateWhereToFilter(
-      this.repo.metadata.idMetadata.getIdFilter(this.id),
+      // a row without an id matches nothing
+      this.repo.metadata.idMetadata.getIdFilter(
+        this.id === undefined ? [] : this.id,
+      ),
     )
   }
 

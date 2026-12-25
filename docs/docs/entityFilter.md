@@ -145,3 +145,46 @@ where: {
   }
 }
 ```
+
+## Undefined values
+
+`undefined` in a filter throws an error, so a missing value never turns into "all rows":
+
+```ts
+await repo(Task).findFirst({ id: undefined })
+// Error: "id" is undefined in a filter on "tasks"
+```
+
+Use `Filter.skip` when you do want to leave a condition out:
+
+```ts
+import { Filter } from 'remult'
+
+await repo(Task).find({
+  where: {
+    status: status ? status : Filter.skip,
+    createdAt: { $gte: from ?? Filter.skip },
+  },
+})
+```
+
+- `{}`, and `find()` with no `where`, still return all rows.
+- `null` matches rows without a value.
+- `undefined` in a list is dropped, since it equals nothing: `{ owner: [remult.user?.id] }` returns no rows when there is no user. It is an error where dropping it would match more rows, as in `$nin`.
+- An `undefined` item in `$and` or `$or` is an error too. `Filter.skip` can be an item of `$and`, but not of `$or` or of a list.
+- `deleteMany` and `updateMany` refuse a filter where every condition is skipped.
+
+### Opting out
+
+To ignore `undefined` as versions before 3.6 did, set this on both the frontend and the backend:
+
+```ts
+import { flags } from 'remult/internals'
+
+// { id: undefined } does not filter by id
+flags.ignoreUndefinedInFilter = true
+// an undefined item in $and or $or is the same as {}
+flags.ignoreUndefinedInAndOr = true
+```
+
+`deleteMany` and `updateMany` still refuse a filter with nothing but `undefined` in it.
