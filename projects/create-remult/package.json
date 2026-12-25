@@ -62,7 +62,7 @@
     "@types/cross-spawn": "^6.0.6",
     "@types/minimist": "^1.2.5",
     "@types/prompts": "^2.4.9",
-    "cross-spawn": "^7.0.3",
+    "cross-spawn": "^7.1.1",
     "dotenv": "^17.2.3",
     "minimist": "^1.2.8",
     "prompts": "^2.4.2",
