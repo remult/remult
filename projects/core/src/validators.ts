@@ -106,7 +106,7 @@ export class Validators {
    * Validator to check if a value exists in a given enum.
    */
   static enum = createValueValidatorWithArgs(
-    (value, enumObj) => Object.values(enumObj as object).includes(value),
+    (value, enumObj) => getEnumValues(enumObj as object).includes(value),
     (enumObj) =>
       `Value must be one of ${getEnumValues(enumObj as object).join(', ')}`,
   )

@@ -411,6 +411,27 @@ describe('validation tests', () => {
       },
     })
   })
+  it('test enum rejects the reverse-mapping names of a numeric enum', async () => {
+    enum e {
+      a,
+      b,
+      c,
+    }
+    @Entity('x', {})
+    class x {
+      @Fields.object({
+        validate: Validators.enum(e),
+      })
+      id!: e
+    }
+    // 'a' is a key of the enum object (the reverse mapping of 0), not a value
+    await expect(
+      async () => await remult.repo(x).insert({ id: 'a' as any }),
+    ).rejects.toMatchObject({
+      message: 'Id: Value must be one of 0, 1, 2',
+    })
+    expect(await remult.repo(x).insert({ id: e.b })).toMatchObject({ id: 1 })
+  })
   it('test enum string', async () => {
     enum e {
       a = 'a',
