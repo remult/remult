@@ -2311,10 +2311,10 @@ export class rowHelperImplementation<T>
         } else this.instance[col.key as keyof T] = data[col.key]
       }
     })
+    for (const [key, lu] of this.lookups) lu.id = data[key]
     for (const col of this.info.fields) {
       let lu = this.lookups.get(col.key)
       if (lu) {
-        lu.id = data[col.key]
         if (loadItems === undefined) {
           if (!col.options.lazy && !getRelationFieldInfo(col))
             await lu.waitLoad()
