@@ -91,6 +91,26 @@ describe('validation tests', () => {
     })
     expect(ok.id).toBe(3)
   })
+  it('test validator with a function message', async () => {
+    @Entity('x', {})
+    class x {
+      @Fields.number()
+      id = 0
+      @Fields.string({
+        validate: Validators.required(
+          (_, e) => `title is required, got "${e.value}"`,
+        ),
+      })
+      title = ''
+    }
+    await expect(
+      async () => await remult.repo(x).insert({ id: 1 }),
+    ).rejects.toMatchObject({
+      modelState: { title: 'title is required, got ""' },
+    })
+    const ok = await remult.repo(x).insert({ id: 2, title: 'hello' })
+    expect(ok.title).toBe('hello')
+  })
   it('test regex validator rejects invalid values and is reusable with a global regex', async () => {
     @Entity('x', {})
     class x {

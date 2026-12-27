@@ -211,7 +211,7 @@ export function createValidator<valueType>(
   ) => {
     if (
       typeof entityOrMessage === 'string' ||
-      entityOrMessage === 'function' ||
+      typeof entityOrMessage === 'function' ||
       (entityOrMessage === undefined && e === undefined)
     ) {
       return async (entity: any, e: any, message: any) =>
