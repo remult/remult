@@ -62,7 +62,7 @@ export class QueryResultImpl<entityType> implements QueryResult<entityType> {
 
     let options = {
       where: {
-        $and: [this.options.where, pNextPageFilter],
+        $and: [this.options.where ?? {}, pNextPageFilter ?? {}],
       } as EntityFilter<entityType>,
       orderBy: this.options.orderBy,
       limit: this.options.pageSize,

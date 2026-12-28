@@ -1,6 +1,20 @@
 # Filter
 The `Filter` class is a helper class that focuses on filter-related concerns. It provides methods
 for creating and applying filters in queries.
+## skip
+Use as a value in a filter, to not filter by that field. `undefined` in a filter is an error.
+
+
+#### see:
+[Undefined values](/docs/entityFilter.html#undefined-values)
+
+
+#### example:
+```ts
+await repo(Task).find({
+  where: { status: status ? status : Filter.skip }
+})
+```
 ## getPreciseValues
 Retrieves precise values for each property in a filter for an entity.
 

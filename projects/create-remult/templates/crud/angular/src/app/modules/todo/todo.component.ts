@@ -25,9 +25,7 @@ export class TodoComponent implements OnInit {
   }
   async loadTasks() {
     this.tasks = await repo(Task).find({
-      where: {
-        completed: this.hideCompleted ? false : undefined,
-      },
+      where: this.hideCompleted ? { completed: false } : undefined,
       orderBy: {
         createdAt: "asc",
       },

@@ -243,9 +243,7 @@ describe('test one', () => {
       }),
     ).toMatchInlineSnapshot(`
       {
-        "categoryId.in": [
-          null,
-        ],
+        "categoryId.in": [],
       }
     `)
   })

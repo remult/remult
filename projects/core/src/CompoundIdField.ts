@@ -66,7 +66,9 @@ export class CompoundIdField implements FieldMetadata<string> {
     let val = value.toString()
     let id = val.split(',')
     this.fields.forEach((c, i) => {
-      result[c.key] = c.valueConverter.fromJson(id[i])
+      const val = c.valueConverter.fromJson(id[i])
+      // a partial or invalid id matches nothing
+      result[c.key] = val === undefined ? [] : val
     })
     return result
   }

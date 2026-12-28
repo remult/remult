@@ -167,7 +167,7 @@ describe('test where stuff', () => {
       where: { id: { $gte: 2 } },
     }
     expect(
-      await repo.count({ id: { $lte: 3 }, $and: [fo.where!, undefined!] }),
+      await repo.count({ id: { $lte: 3 }, $and: [fo.where!, Filter.skip] }),
     ).toBe(2)
   })
   it('test basics_2_2', async () => {
@@ -187,7 +187,7 @@ describe('test where stuff', () => {
       where: { id: { $gte: 2 } },
     }
     expect(
-      await repo.count({ id: { $lte: 3 }, $and: [fo.where!, undefined!] }),
+      await repo.count({ id: { $lte: 3 }, $and: [fo.where!, Filter.skip] }),
     ).toBe(2)
   })
   it('test basics_3', async () => {

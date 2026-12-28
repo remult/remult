@@ -10,6 +10,7 @@ import type {
 
 import { getEntityRef, getEntitySettings } from '../remult3/getEntityRef.js'
 import { getRelationFieldInfo } from '../remult3/relationInfoMember.js'
+import { flags } from '../remult3/remult3.js'
 import type { ErrorInfo } from '../data-interfaces.js'
 
 /**
@@ -17,6 +18,17 @@ import type { ErrorInfo } from '../data-interfaces.js'
  * for creating and applying filters in queries.
  */
 export class Filter {
+  /**
+   * Use as a value in a filter, to not filter by that field. `undefined` in a filter is an error.
+   * @example
+   * await repo(Task).find({
+   *   where: { status: status ? status : Filter.skip }
+   * })
+   * @see [Undefined values](/docs/entityFilter.html#undefined-values)
+   */
+  // Symbol.for, so that it is the same symbol when two copies of remult are loaded
+  static readonly skip: never = Symbol.for('remult.Filter.skip') as never
+
   //@internal
   static throwErrorIfFilterIsEmpty(
     where: EntityFilter<any>,
@@ -30,29 +42,14 @@ export class Filter {
     }
   }
   //@internal
-  static isFilterEmpty(where: EntityFilter<unknown>) {
-    if (where.$and) {
-      for (const a of where.$and) {
-        if (!Filter.isFilterEmpty(a)) {
-          return false
-        }
-      }
-    }
-    if (where.$or) {
-      for (const a of where.$or) {
-        if (Filter.isFilterEmpty(a)) {
-          return true
-        }
-      }
+  static isFilterEmpty(where: EntityFilter<unknown>): boolean {
+    if (isSkipped(where)) return true
+    const { $and, $or, $not, ...fields } = where as EntityFilter<any>
+    if (!isSkipped($and) && $and!.some((x) => !Filter.isFilterEmpty(x)))
       return false
-    }
-    if (
-      Object.keys(where).filter((x) => !['$or', '$and'].includes(x)).length == 0
-    ) {
-      return true
-    }
-
-    return false
+    if (!isSkipped($or)) return $or!.some((x) => Filter.isFilterEmpty(x))
+    if (!isSkipped($not)) return false
+    return Object.values(fields).every(isConditionEmpty)
   }
 
   /**
@@ -281,29 +278,55 @@ export class Filter {
     entity: EntityMetadata<T>,
     whereItem: EntityFilter<T>,
   ): Filter {
+    return Filter.buildFilter(entity, whereItem, false)
+  }
+  // `negated` is true inside an odd number of `$not`s
+  private static buildFilter<T>(
+    entity: EntityMetadata<T>,
+    whereItem: EntityFilter<T>,
+    negated: boolean,
+  ): Filter {
     let result: Filter[] = []
     for (const key in whereItem) {
       if (Object.prototype.hasOwnProperty.call(whereItem, key)) {
+        const fieldKey = key
         let fieldToFilter: any = whereItem[key as keyof EntityFilter<T>]
+        if (fieldToFilter === Filter.skip) continue
+        assertDefined(entity, fieldToFilter, key)
         {
           if (key == '$or') {
             result.push(
               new OrFilter(
-                ...fieldToFilter.map((x: EntityFilter<T>) =>
-                  Filter.fromEntityFilter(entity, x),
-                ),
+                ...fieldToFilter.map((x: EntityFilter<T>, i: number) => {
+                  assertDefined(
+                    entity,
+                    x,
+                    `$or[${i}]`,
+                    flags.ignoreUndefinedInAndOr,
+                  )
+                  assertNotSkip(entity, x, '$or')
+                  return Filter.buildFilter(entity, x, negated)
+                }),
               ),
             )
           } else if (key == '$not') {
             result.push(
-              new NotFilter(Filter.fromEntityFilter(entity, fieldToFilter)),
+              new NotFilter(
+                Filter.buildFilter(entity, fieldToFilter, !negated),
+              ),
             )
           } else if (key == '$and') {
             result.push(
               new AndFilter(
-                ...fieldToFilter.map((x: EntityFilter<T>) =>
-                  Filter.fromEntityFilter(entity, x),
-                ),
+                ...fieldToFilter.map((x: EntityFilter<T>, i: number) => {
+                  assertDefined(
+                    entity,
+                    x,
+                    `$and[${i}]`,
+                    flags.ignoreUndefinedInAndOr,
+                  )
+                  return Filter.buildFilter(entity, x, negated)
+                }),
               ),
             )
           } else if (key.startsWith(customUrlToken)) {
@@ -330,11 +353,30 @@ export class Filter {
                 : new filterHelper(field)
             let found = false
             if (fieldToFilter !== undefined && fieldToFilter != null) {
+              if (typeof fieldToFilter === 'object' && '$id' in fieldToFilter) {
+                if (fieldToFilter.$id === Filter.skip) continue
+                assertDefined(entity, fieldToFilter.$id, key + '.$id')
+              }
               if (fieldToFilter.$id !== undefined)
                 fieldToFilter = fieldToFilter.$id
               for (const key in fieldToFilter) {
                 if (Object.prototype.hasOwnProperty.call(fieldToFilter, key)) {
-                  const element = fieldToFilter[key]
+                  let element = fieldToFilter[key]
+                  if (filterOperators.has(key)) {
+                    if (element === Filter.skip) {
+                      found = true
+                      continue
+                    }
+                    const path = fieldKey + '.' + key
+                    assertDefined(entity, element, path)
+                    if (Array.isArray(element))
+                      element = cleanList(
+                        entity,
+                        element,
+                        path,
+                        (key !== '$in') !== negated,
+                      )
+                  }
                   switch (key) {
                     case '$gte':
                     case '>=':
@@ -391,7 +433,9 @@ export class Filter {
 
               if (Array.isArray(fieldToFilter)) {
                 found = true
-                result.push(fh.isIn(fieldToFilter))
+                result.push(
+                  fh.isIn(cleanList(entity, fieldToFilter, key, negated)),
+                )
               }
             }
             if (!found && fieldToFilter !== undefined) {
@@ -450,12 +494,12 @@ export class Filter {
           element.rawFilterInfo.rawFilterTranslator
         ) {
           if (element.rawFilterInfo.key == filterKey) {
-            r.push(
-              await Filter.fromEntityFilter(
-                entity,
-                await element.rawFilterInfo.rawFilterTranslator(custom, remult),
-              ),
+            const where = await element.rawFilterInfo.rawFilterTranslator(
+              custom,
+              remult,
             )
+            assertDefined(entity, where, filterKey)
+            r.push(Filter.fromEntityFilter(entity, where))
           }
         }
       }
@@ -466,6 +510,77 @@ export class Filter {
     r = new Filter((x) => f.applyTo(x))
     return r
   }
+}
+
+const filterOperators = new Set(
+  '$gte >= $gt > $lte <= $lt < $ne $not != $nin $in $contains $notContains $startsWith $endsWith'.split(
+    ' ',
+  ),
+)
+
+function isSkipped(value: unknown) {
+  return value === undefined || value === (Filter.skip as unknown)
+}
+
+function isConditionEmpty(value: any): boolean {
+  if (isSkipped(value)) return true
+  if (value === null || typeof value !== 'object') return false
+  const keys = Object.keys(value)
+  return (
+    keys.length > 0 &&
+    keys.every(
+      (key) =>
+        (key === '$id' || filterOperators.has(key)) &&
+        isConditionEmpty(value[key]),
+    )
+  )
+}
+
+//@internal
+export function assertDefined(
+  entity: EntityMetadata<any>,
+  value: unknown,
+  path: string,
+  ignore = flags.ignoreUndefinedInFilter,
+) {
+  if (value === undefined && !ignore)
+    throw new Error(
+      `"${path}" is undefined in a filter on "${entity.key}". Use Filter.skip to not filter by it, or null to match rows without a value. See https://remult.dev/docs/entityFilter#undefined-values`,
+    )
+}
+
+function assertNotSkip(
+  entity: EntityMetadata<any>,
+  value: unknown,
+  path: string,
+) {
+  if (value === (Filter.skip as unknown))
+    throw new Error(
+      `Filter.skip can't be an item of "${path}" in a filter on "${entity.key}"`,
+    )
+}
+
+// undefined equals nothing, so it's dropped from a list, unless that would match more rows
+function cleanList(
+  entity: EntityMetadata<any>,
+  list: any[],
+  path: string,
+  dropMatchesMore: boolean,
+) {
+  for (const item of list) {
+    assertNotSkip(entity, item, path)
+    if (dropMatchesMore) assertDefined(entity, item, path + '[]')
+  }
+  if (flags.ignoreUndefinedInFilter) return list
+  return list.filter((x) => x !== undefined)
+}
+
+// the id of a row that was not saved yet can be undefined
+function idOf(field: FieldMetadata, val: any) {
+  const id = getEntityRef(val).getId()
+  if (id === undefined && !flags.ignoreUndefinedInFilter)
+    throw new Error(`"${field.key}" is filtered by a row that has no id`)
+  return id
 }
 
 class filterHelper {
@@ -487,7 +602,7 @@ class filterHelper {
         return null
       }
       if (typeof val === 'string' || typeof val === 'number') return val
-      return getEntityRef(val).getId()
+      return idOf(this.metadata, val)
     }
     return val
   }
@@ -568,7 +683,7 @@ class toOneFilterHelper extends filterHelper {
   processVal(val: any) {
     if (!val) return null
     if (typeof val === 'string' || typeof val === 'number') return val
-    return getEntityRef(val).getId()
+    return idOf(this.metadata, val)
   }
 }
 class manyToOneFilterHelper implements filterHelper {
@@ -579,6 +694,13 @@ class manyToOneFilterHelper implements filterHelper {
   ) {}
   processVal(val: any) {
     throw new Error('Invalid for Many To One Relation Field')
+  }
+  private member(val: any, key: string) {
+    if (val[key] === undefined && !flags.ignoreUndefinedInFilter)
+      throw new Error(
+        `"${this.metadata.key}" is filtered by a row where "${key}" is undefined`,
+      )
+    return val[key]
   }
   contains(val: string): Filter {
     throw new Error('Invalid for Many To One Relation Field')
@@ -615,7 +737,7 @@ class manyToOneFilterHelper implements filterHelper {
           or.push(
             new Filter((add) =>
               new filterHelper(this.fields.find(keyInMyEntity))
-                .isDifferentFrom(val[key])
+                .isDifferentFrom(this.member(val, key))
                 .__applyToConsumer(add),
             ),
           )
@@ -639,7 +761,7 @@ class manyToOneFilterHelper implements filterHelper {
           const keyInMyEntity = this.relationOptions.fields[key] as string
 
           new filterHelper(this.fields.find(keyInMyEntity))
-            .isEqualTo(val[key])
+            .isEqualTo(this.member(val, key))
             .__applyToConsumer(add)
         }
       }
@@ -768,27 +890,38 @@ export class FilterSerializer implements FilterConsumer {
   }
 
   public isEqualTo(col: FieldMetadata, val: any): void {
-    this.add(col.key, col.valueConverter.toJson(val))
+    const json = col.valueConverter.toJson(val)
+    // JSON drops undefined, and the backend would not filter
+    if (json === undefined && val === null) this.isNull(col)
+    else this.add(col.key, json)
   }
 
   public isDifferentFrom(col: FieldMetadata, val: any): void {
-    this.add(col.key + '.ne', col.valueConverter.toJson(val))
+    const json = col.valueConverter.toJson(val)
+    if (json === undefined && val === null) this.isNotNull(col)
+    else this.add(col.key + '.ne', json)
+  }
+
+  private addComparison(col: FieldMetadata, operator: string, val: any) {
+    const json = col.valueConverter.toJson(val)
+    if (json === undefined && val === null) this.add(col.key + '.in', [])
+    else this.add(col.key + operator, json)
   }
 
   public isGreaterOrEqualTo(col: FieldMetadata, val: any): void {
-    this.add(col.key + '.gte', col.valueConverter.toJson(val))
+    this.addComparison(col, '.gte', val)
   }
 
   public isGreaterThan(col: FieldMetadata, val: any): void {
-    this.add(col.key + '.gt', col.valueConverter.toJson(val))
+    this.addComparison(col, '.gt', val)
   }
 
   public isLessOrEqualTo(col: FieldMetadata, val: any): void {
-    this.add(col.key + '.lte', col.valueConverter.toJson(val))
+    this.addComparison(col, '.lte', val)
   }
 
   public isLessThan(col: FieldMetadata, val: any): void {
-    this.add(col.key + '.lt', col.valueConverter.toJson(val))
+    this.addComparison(col, '.lt', val)
   }
   public containsCaseInsensitive(col: FieldMetadata, val: any): void {
     this.add(col.key + '.contains', val)
@@ -834,6 +967,18 @@ export function buildFilterFromRequestParameters(
   }
 
   ;[...entity.fields].forEach((col) => {
+    function fromJson(json: any, operation: string) {
+      const val = col.valueConverter.fromJson(json)
+      if (val !== undefined) return val
+      if (json === null) return null
+      // for example an id that is not in a value list
+      throw {
+        message: `Invalid value ${JSON.stringify(json)} for filter "${
+          col.key + operation
+        }"`,
+        httpStatusCode: 400,
+      } satisfies ErrorInfo
+    }
     function addFilter(
       operation: string,
       theFilter: (val: any) => any,
@@ -848,16 +993,11 @@ export function buildFilterFromRequestParameters(
             let arr: []
             if (typeof val === 'string') arr = JSON.parse(val)
             else arr = val
-            theVal = arr.map((x) =>
-              asString ? x : col.valueConverter.fromJson(x),
-            )
+            theVal = arr.map((x) => (asString ? x : fromJson(x, operation)))
           } else {
-            theVal = asString ? theVal : col.valueConverter.fromJson(theVal)
+            theVal = asString ? theVal : fromJson(theVal, operation)
           }
-          let f = theFilter(theVal)
-          if (f !== undefined) {
-            addToFilterObject(col.key, f)
-          }
+          addToFilterObject(col.key, theFilter(theVal))
         }
         if (!jsonArray && val instanceof Array) {
           val.forEach((v) => {

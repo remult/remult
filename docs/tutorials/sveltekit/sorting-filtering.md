@@ -75,7 +75,7 @@ $effect(() => {
 :::
 
 ::: warning NOTE:
-Because the `completed` field is of type `boolean`, the argument is **compile-time checked to be of the `boolean` type**. Settings the `completed` filter to `undefined` causes it to be ignored by Remult.
+Because the `completed` field is of type `boolean`, the argument is **compile-time checked to be of the `boolean` type**. To not filter by a field, leave it out of `where` or set it to [`Filter.skip`](https://remult.dev/docs/entityFilter#undefined-values). `undefined` in a filter is an error.
 :::
 
 Play with different filtering values, and eventually comment it out, since we do need all the tasks

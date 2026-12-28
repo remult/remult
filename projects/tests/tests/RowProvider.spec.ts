@@ -631,10 +631,10 @@ describe('test row provider', () => {
     expect(r.categoryName).toBe(undefined)
     expect(r.isNew()).toBe(true)
   })
-  it('filter ignore works return none', async () => {
+  it('Filter.skip returns the first row', async () => {
     let [c] = await insertFourRows()
     let r = (await c.findFirst(
-      { categoryName: undefined },
+      { categoryName: Filter.skip },
       { createIfNotFound: true },
     ))!
     expect(r.categoryName).toBe('noam')

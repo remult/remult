@@ -19,7 +19,7 @@
     if (!liveQuery) {
       repo(Task)
         .find({
-          where: { completed: hideCompleted ? false : undefined },
+          where: hideCompleted ? { completed: false } : undefined,
           orderBy: { createdAt: "desc" },
         })
         .then((_tasks) => {
@@ -28,7 +28,7 @@
     } else {
       return repo(Task)
         .liveQuery({
-          where: { completed: hideCompleted ? false : undefined },
+          where: hideCompleted ? { completed: false } : undefined,
           orderBy: { createdAt: "desc" },
         })
         .subscribe((info) => {

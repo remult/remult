@@ -7,6 +7,7 @@ import {
 } from './data-providers/rest-data-provider.js'
 import {
   Filter,
+  assertDefined,
   buildFilterFromRequestParameters,
   customUrlToken,
 } from './filter/filter-interfaces.js'
@@ -466,7 +467,9 @@ export class DataApi<T = unknown> {
     var where: EntityFilter<any>[] = []
     if (this.repository.metadata.options.apiPrefilter) {
       if (typeof this.repository.metadata.options.apiPrefilter === 'function')
-        where.push(await this.repository.metadata.options.apiPrefilter())
+        where.push(
+          (await this.repository.metadata.options.apiPrefilter()) ?? {},
+        )
       else where.push(this.repository.metadata.options.apiPrefilter)
     }
     if (request) {
@@ -497,7 +500,7 @@ export class DataApi<T = unknown> {
     filter: EntityFilter<any>,
   ): Promise<EntityFilter<any>> {
     if (this.repository.metadata.options.apiPreprocessFilter) {
-      return await this.repository.metadata.options.apiPreprocessFilter(
+      const result = await this.repository.metadata.options.apiPreprocessFilter(
         filter,
         {
           metadata: this.repository.metadata,
@@ -508,6 +511,8 @@ export class DataApi<T = unknown> {
             ),
         },
       )
+      assertDefined(this.repository.metadata, result, 'apiPreprocessFilter')
+      return result
     }
     return filter
   }
@@ -551,7 +556,9 @@ export class DataApi<T = unknown> {
       var where: EntityFilter<any>[] = [idMetadata.getIdFilter(id)]
       if (this.repository.metadata.options.apiPrefilter) {
         if (typeof this.repository.metadata.options.apiPrefilter === 'function')
-          where.push(await this.repository.metadata.options.apiPrefilter())
+          where.push(
+            (await this.repository.metadata.options.apiPrefilter()) ?? {},
+          )
         else where.push(this.repository.metadata.options.apiPrefilter)
       }
       // its own copy, so the callback can't change the id condition

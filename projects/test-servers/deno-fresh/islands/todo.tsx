@@ -13,7 +13,7 @@ function fetchTasks(hideCompleted: boolean) {
   return taskRepo.find({
      limit: 20,
      orderBy: { completed: "asc" },
-     where: { completed: hideCompleted ? false : undefined }
+     where: hideCompleted ? { completed: false } : undefined
   });
 }
 

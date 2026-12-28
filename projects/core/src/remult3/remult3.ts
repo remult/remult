@@ -1,4 +1,5 @@
 import type { ErrorInfo, FieldOptions } from '../../index.js'
+import { remultStatic } from '../remult-static.js'
 import type { ClassType } from '../../classType.js'
 import type { entityEventListener } from '../__EntityValueProvider.js'
 import type { FieldMetadata } from '../column-interfaces.js'
@@ -1640,7 +1641,7 @@ export type ClassFieldDecorator<entityType, valueType> = ((
   readonly __fieldValueType?: valueType
 }
 
-export const flags = {
+const defaultFlags = {
   error500RetryCount: 4,
   /** Client treats SSE as dead if no event for this long. Server pings every 15s; two missed pings plus slack, so a stalled event loop does not trigger a reconnect storm */
   sseStaleMs: 40_000,
@@ -1650,7 +1651,16 @@ export const flags = {
   liveQueryPollWhenStaleMs: 1_000,
   /** Client calls reject with an `EntityError` instead of a plain object. On by default in the next major. */
   clientErrorsAsEntityError: false,
+  /** Opt out of the error on an `undefined` value in a filter: the condition is ignored, as before 3.6, so `{ id: undefined }` matches all rows. Set it on both the frontend and the backend. */
+  ignoreUndefinedInFilter: false,
+  /** Opt out of the error on an `undefined` item in `$and` / `$or`: it is the same as `{}`, as before 3.6, so in `$or` it matches all rows. Set it on both the frontend and the backend. */
+  ignoreUndefinedInAndOr: false,
 }
+// One object for all the copies of remult that are loaded. A copy of another version may lack some of the flags.
+export const flags: typeof defaultFlags = Object.assign(
+  (remultStatic.flags ??= {}),
+  { ...defaultFlags, ...remultStatic.flags },
+)
 
 /*p1 - issues in https://stackblitz.com/edit/demo-allow-delete-based-on-other-entity:
   - don't like the ensure schema
@@ -1684,7 +1694,6 @@ export const flags = {
   - I've changed the order by to support order by 1
 
 */
-//p1 - deleteAll({title:undefined}) should throw an error - not return 0 (with direct call to db)
 //p1 - remult-create, move db question ahead of auth - everyone needs a database, not everyone need auth
 
 //p1 - allow experimental route registration on remult server, with at least get route, and support redirect, read header and set header - (and the existing get html etc...)
