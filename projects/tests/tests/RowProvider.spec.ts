@@ -717,6 +717,11 @@ describe('test number column', () => {
   it('fromInput 1', () => {
     expect(ValueConverters.Number.fromInput!('7.11')).toBe(7.11)
   })
+  it('fromInput empty string is no value, not zero', () => {
+    expect(ValueConverters.Number.fromInput!('')).toBe(undefined)
+    expect(ValueConverters.Integer.fromInput!('')).toBe(undefined)
+    expect(ValueConverters.Number.fromInput!('0')).toBe(0)
+  })
 })
 describe('test datetime column', () => {
   it('stores well', () => {

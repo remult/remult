@@ -139,10 +139,13 @@ export class ValueConverters {
     fromJson: (value) => ValueConverters.Number.fromDb!(value),
     toJson: (value) => ValueConverters.Number.toDb!(value),
     fromInput: (x, type) => {
-      let r = +x
       if (x === null) return null!
       if (x === undefined) return undefined!
-      return r
+      // Clearing a number input gives an empty string, which is "no
+      // value" (like the Date converter), not zero: `+''` is 0, so a
+      // cleared field would silently become 0 and pass `required`.
+      if (x === '') return undefined!
+      return +x
     },
     toInput: (x, type) => {
       return x?.toString() ?? ''
