@@ -28,6 +28,7 @@ import {
 import { getEntityRef, getEntitySettings } from './remult3/getEntityRef.js'
 import { serverActionField } from './server-action-info.js'
 import { checkTarget } from './remult3/Fields.js'
+import type { MembersToInclude } from './remult3/remult3.js'
 import { remultStatic } from './remult-static.js'
 
 interface inArgs {
@@ -181,6 +182,11 @@ export interface BackendMethodOptions<type> {
   /** EXPERIMENTAL: Determines if the user should be blocked while this `BackendMethod` is running*/
   blockUser?: boolean
   paramTypes?: any[] | (() => any[])
+  /** Relations to load on the model an instance method runs on. Remult finds the model again by id, in-process too, so the method reads them as stored.
+   * @example
+   * {allowed: true, include: { orders: true }}
+   */
+  include?: MembersToInclude<type>
 }
 
 /**
@@ -418,6 +424,7 @@ export function BackendMethod<type = unknown>(
                               : apiPrefilter) ?? {},
                           ],
                         },
+                        include: options.include,
                       })
                       // A row the apiPrefilter hides is a 404, as in the REST API.
                       if (rows.length == 0)
@@ -597,12 +604,35 @@ export function BackendMethod<type = unknown>(
       },
     }
 
+    // Runs the method on the row as stored, with its include, the way a call over HTTP does. The caller's model then takes the row's fields, as it takes the server's answer.
+    const runOnFoundRow = async (self: any, args: any[]) => {
+      const ref = getEntityRef(self) as rowHelperImplementation<any>
+      const row = await ref.repository.findIdOrThrow(ref.getOriginalId(), {
+        include: options.include,
+      })
+      const result = await originalMethod.apply(row, args)
+      const found = getEntityRef(row) as rowHelperImplementation<any>
+      await ref._updateResultsFromServerAction({
+        data: await found.toApiJson(),
+        isNewRow: found.isNew(),
+        wasChanged: found.wasChanged(),
+        id: found.getOriginalId(),
+      })
+      return result
+    }
+
     result = async function (...args: any[]) {
       //@ts-ignore I specifically referred to the this of the original function - so it'll be sent inside
       let self: any = this
       if (!isBackend()) {
         return serverAction.doWork(args, self)
-      } else return await originalMethod.apply(self, args)
+      } else if (
+        options.include &&
+        remultStatic.allEntities.includes(target.constructor) &&
+        !getEntityRef(self).isNew()
+      )
+        return await runOnFoundRow(self, args)
+      else return await originalMethod.apply(self, args)
     }
     registerAction(target.constructor, result)
     result[serverActionField] = serverAction
