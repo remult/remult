@@ -1,6 +1,35 @@
 All notable changes to this project will be documented in this file.
 
-## [3.5.0] - [unreleased]
+## [Unreleased]
+
+### Added
+
+- Opt-in typed `include` results ([#1053](https://github.com/remult/remult/pull/1053) re-landed). Turn on with `declare module 'remult' { interface RemultTypeConfig { typedInclude: true } }`; then a literal `include` types its relations as loaded in `find`, `findFirst`, `findOne`, `findId`, `*OrThrow`, `query` and `liveQuery` results, so `task.category.name` needs no `?.`. Off by default, so existing code is unchanged. Exports `Loaded<T, include>` and `RemultTypeConfig`. Planned to become the default in the next major.
+- Opt-in typed `select` results. Turn on with `typedSelect: true` in `RemultTypeConfig`, the same way as `typedInclude`. Then `find`, `findFirst`, `findOne`, `findId` and `*OrThrow` drop the members a literal `select` leaves out, so `task.completed` is an error after `select: { title: true }`. A `select` inside an `include` narrows that relation too. Off by default, because a selected row isn't assignable to the entity type. Exports `Selected<T, select, include>`.
+
+## [3.5.3] - [2026-12-23]
+
+### Security
+
+- `apiPreprocessFilter` was skipped on get, update and delete by id, and on `updateMany` / `deleteMany` with `where: 'all'`, so an API caller could read, change or delete rows it was meant to block ([GHSA-cc6j-xhg9-8j6p](https://github.com/remult/remult/security/advisories/GHSA-cc6j-xhg9-8j6p)). It now runs on all of them. If yours throws when a field is missing from the filter, requests by id (including saving a row from the frontend) now get a 403: narrow the filter instead ([docs](https://remult.dev/docs/access-control#preprocessing-filters-for-api-requests)).
+
+## [3.5.2] - [2026-12-22]
+
+### Fixed
+
+- SSE live queries work again when `initRequest` sets a different `remult.subscriptionServer` per request (for example per tenant). Since 3.4.0 the stream routes used the server from the api options, so updates never reached the browser and the request's own channel check was skipped.
+- In memory and JSON, `groupBy` on a date field groups equal dates together, and `distinctCount` counts them once, as SQL does ([#1131](https://github.com/remult/remult/pull/1131) by @dmitriybabichev).
+- Thanks to @dmitriybabichev for their first contribution
+- Docs: fixed typos ([#1130](https://github.com/remult/remult/pull/1130) by @neyl66).
+- Thanks to @neyl66 for their first contribution to the docs
+
+## [3.5.1] - [2026-12-15]
+
+### Security
+
+- SQL injection in `groupBy` and `query` aggregates (CWE-89): the REST API put `orderBy[].operation` into the SQL unchecked, so anyone who could read an entity could read any table the database user can access. Unknown operations now get a 400, and the repository and SQL builder reject them too. Affects SQL data providers, reported by Ian Carroll, Gal Nagli and Sam Curry, fixed by @jycouet.
+
+## [3.5.0] - [2026-12-13]
 
 ### Breaking
 
@@ -28,8 +57,7 @@ All notable changes to this project will be documented in this file.
 - `BackendMethod.serializer`: send every backend method's arguments and return value through `args` and `result` (for example superjson). Set it in a file both sides import. Each function receives the calling `Remult` and the `@BackendMethod` options, and may return a promise. `paramTypes` still runs first. With no serializer set, the wire is unchanged ([docs](https://remult.dev/docs/backendMethods#serializing-arguments-and-return-values), [#1068](https://github.com/remult/remult/pull/1068) by @AndrewSouthpaw).
 - `Remult.batchRefChanges`: wrap Remult's own writes to several fields of one row so a reactive library notifies once (`runInAction` for MobX). `loadDataFrom` writes the plain fields in one batch, then loads lookups ([#1106](https://github.com/remult/remult/pull/1106) by @AndrewSouthpaw).
 - `allowDefaultRemult_FOR_TESTS_ONLY()` (`remult/async-hooks`): in tests, `remult` outside a request falls back to the default instance instead of throwing ([#1084](https://github.com/remult/remult/pull/1084) by @AndrewSouthpaw).
-- Opt-in typed `include` results ([#1053](https://github.com/remult/remult/pull/1053) re-landed). Turn on with `declare module 'remult' { interface RemultTypeConfig { typedInclude: true } }`; then a literal `include` types its relations as loaded in `find`, `findFirst`, `findOne`, `findId`, `*OrThrow`, `query` and `liveQuery` results, so `task.category.name` needs no `?.`. Off by default, so existing code is unchanged. Exports `Loaded<T, include>` and `RemultTypeConfig`. Planned to become the default in the next major.
-- Opt-in typed `select` results. Turn on with `typedSelect: true` in `RemultTypeConfig`, the same way as `typedInclude`. Then `find`, `findFirst`, `findOne`, `findId` and `*OrThrow` drop the members a literal `select` leaves out, so `task.completed` is an error after `select: { title: true }`. A `select` inside an `include` narrows that relation too. Off by default, because a selected row isn't assignable to the entity type. Exports `Selected<T, select, include>`.
+- `remult/module/better-auth`: `remultAdapter`, the better-auth database adapter for remult (install better-auth 1.7+ next to remult). Plural table names, `singular: true` to opt out. `auth:generate` writes the entities, `authEntities` and a `Roles_Auth.ts` beside them ([#1111](https://github.com/remult/remult/pull/1111) by @jycouet).
 
 ### Changed
 
@@ -38,6 +66,9 @@ All notable changes to this project will be documented in this file.
 
 ### Fixed
 
+- REST writes now answer only after their transaction commits. Failed statements inside a transaction also roll it back correctly ([#1123](https://github.com/remult/remult/pull/1123) by @jycouet).
+- An instance `@BackendMethod` takes no fields from the client when the entity refuses the API update, so it runs on the stored row ([#1112](https://github.com/remult/remult/pull/1112) by @AndrewSouthpaw).
+- An instance `@BackendMethod` calls a function `apiPrefilter` when it loads its row, so it can't run on a row the REST API hides. A hidden row answers 404 ([#1115](https://github.com/remult/remult/pull/1115) by @AndrewSouthpaw).
 - `repo.metadata.apiInsertAllowed()` follows `allowApiInsert` (it checked `allowApiUpdate`) ([#1101](https://github.com/remult/remult/pull/1101) by @jycouet).
 - Admin no longer hides fields whose `allowApiUpdate` rule needs the row, they show read only ([#1102](https://github.com/remult/remult/pull/1102) by @jycouet).
 - In memory and JSON, `$contains`, `$notContains`, `$startsWith` and `$endsWith` treat `''` as a value. `{ $notContains: 'milk' }` now returns the empty-string row, as SQL does. NULL still does not match ([#1091](https://github.com/remult/remult/issues/1091), [#1092](https://github.com/remult/remult/pull/1092) by @EnesSoydan).
@@ -50,6 +81,7 @@ All notable changes to this project will be documented in this file.
 - `EntityError` retains its stack and works with `instanceof` in CommonJS builds ([#1065](https://github.com/remult/remult/pull/1065), [#1066](https://github.com/remult/remult/pull/1066) by @AndrewSouthpaw).
 - Relation change tracking is preserved when a query doesn't include the relation ([#1071](https://github.com/remult/remult/pull/1071) by @AndrewSouthpaw).
 - Writes are no longer retried after an HTTP 500 response ([#1063](https://github.com/remult/remult/pull/1063) by @AndrewSouthpaw).
+- A read that gets a 500 is retried through axios or Angular `HttpClient` too. Only the default fetch client retried it, because `retry` read `status` and the bridge sets `httpStatusCode`.
 - `Fields.uuid` now applies the supplied options, including a custom ID factory ([#1054](https://github.com/remult/remult/pull/1054) by @AndrewSouthpaw).
 
 ## [3.4.2] - [2026-10-31]

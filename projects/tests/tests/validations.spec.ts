@@ -91,6 +91,46 @@ describe('validation tests', () => {
     })
     expect(ok.id).toBe(3)
   })
+  it('test validator with a function message', async () => {
+    @Entity('x', {})
+    class x {
+      @Fields.number()
+      id = 0
+      @Fields.string({
+        validate: Validators.required(
+          (_, e) => `title is required, got "${e.value}"`,
+        ),
+      })
+      title = ''
+    }
+    await expect(
+      async () => await remult.repo(x).insert({ id: 1 }),
+    ).rejects.toMatchObject({
+      modelState: { title: 'title is required, got ""' },
+    })
+    const ok = await remult.repo(x).insert({ id: 2, title: 'hello' })
+    expect(ok.title).toBe('hello')
+  })
+  it('test regex validator rejects invalid values and is reusable with a global regex', async () => {
+    @Entity('x', {})
+    class x {
+      @Fields.number()
+      id = 0
+      @Fields.string({ validate: Validators.regex(/^\d{3}-\d{7}$/g) })
+      phone = ''
+    }
+    await expect(
+      async () => await remult.repo(x).insert({ id: 1, phone: 'not a phone' }),
+    ).rejects.toMatchObject({
+      modelState: { phone: 'Invalid value' },
+    })
+    const first = await remult.repo(x).insert({ id: 2, phone: '050-1234567' })
+    expect(first.id).toBe(2)
+    // the same global regex instance must not fail the next valid value
+    // because of the lastIndex left over from the previous match
+    const second = await remult.repo(x).insert({ id: 3, phone: '050-1234567' })
+    expect(second.id).toBe(3)
+  })
   it('test notNull validator rejects null but allows undefined', async () => {
     @Entity('x', {})
     class x {
@@ -410,6 +450,27 @@ describe('validation tests', () => {
         id: 'Value must be one of 0, 1, 2',
       },
     })
+  })
+  it('test enum rejects the reverse-mapping names of a numeric enum', async () => {
+    enum e {
+      a,
+      b,
+      c,
+    }
+    @Entity('x', {})
+    class x {
+      @Fields.object({
+        validate: Validators.enum(e),
+      })
+      id!: e
+    }
+    // 'a' is a key of the enum object (the reverse mapping of 0), not a value
+    await expect(
+      async () => await remult.repo(x).insert({ id: 'a' as any }),
+    ).rejects.toMatchObject({
+      message: 'Id: Value must be one of 0, 1, 2',
+    })
+    expect(await remult.repo(x).insert({ id: e.b })).toMatchObject({ id: 1 })
   })
   it('test enum string', async () => {
     enum e {

@@ -105,17 +105,17 @@ An optional function that allows for preprocessing or modifying the EntityFilter
 before it is used in API CRUD operations. This function can be used to enforce additional access control
 rules or adjust the filter based on the current context or specific request.
 
+It also runs for get, update and delete by id, where the filter has only the id, and for update and
+delete of all rows, where the filter is empty. Throwing when a field is missing from the filter blocks these requests.
+
 
 #### example:
 ```typescript
 @Entity<Task>("tasks", {
-  apiPreprocessFilter: async (filter, { getPreciseValues }) => {
-    // Ensure that users can only query tasks for specific customers
-    const preciseValues = await getPreciseValues();
-    if (!preciseValues.customerId) {
-      throw new ForbiddenError("You must specify a valid customerId filter");
-    }
-    return filter;
+  apiPreprocessFilter: (filter) => {
+    if (remult.isAllowed("admin")) return filter
+    // Narrow the filter, so requests by id are restricted too
+    return { $and: [filter, { owner: remult.user!.id }] }
   }
 })
 ```

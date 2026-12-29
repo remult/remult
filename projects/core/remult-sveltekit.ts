@@ -1,4 +1,5 @@
-import type { Handle, RequestEvent, RequestHandler } from '@sveltejs/kit'
+import type { RequestEvent, RequestHandler } from '@sveltejs/kit'
+import type { sequence } from '@sveltejs/kit/hooks'
 import type { ResponseRequiredForSSE } from './SseSubscriptionServer.js'
 import type {
   GenericResponse,
@@ -7,6 +8,9 @@ import type {
   RemultServer,
 } from './server/index.js'
 import { createRemultServer } from './server/index.js'
+
+// `Handle` is exported from `@sveltejs/kit` in Kit 2 and `@sveltejs/kit/hooks` in Kit 3, `sequence` from hooks in both
+type Handle = Parameters<typeof sequence>[number]
 
 export function remultApi(
   options: RemultServerOptions<RequestEvent>,

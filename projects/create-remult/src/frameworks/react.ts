@@ -11,6 +11,7 @@ export const react: Framework = {
   name: "react",
   display: "React",
   url: "https://reactjs.org/",
+  devUrl: "http://localhost:5173",
   canWorkWithVitePluginExpress: true,
   writeFiles: (args) => {
     fs.writeFileSync(

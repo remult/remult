@@ -5,7 +5,7 @@ llm: "Modules system (3.0.6+) - bundle entities, controllers, and server code as
 # Modules
 
 The module system arrived in `remult@3.0.6`, the idea is to pack features in a single place.
-Like this, it will be possible to share features between projects in a more convinient way.
+Like this, it will be possible to share features between projects in a more convenient way.
 
 Here is the [definition](/docs/ref_remultserveroptions#modules).
 ::: info
@@ -52,7 +52,7 @@ In a module, the first level of folder is for the client, and we have a `server`
 
 ### Alias
 
-With alias, you can access your modules in a more convinient way.
+With alias, you can access your modules in a more convenient way.
 
 Depending on your framework, it can vary, but essentially, you will have a `tsconfig.json` file in your project that look like this:
 
@@ -86,7 +86,7 @@ Based on that, it's recommended to have a `Roles.ts` having the list of all the 
 export const Roles = {
   // app roles
   Admin: 'admin',
-  CanStrartProcess_007: 'canStrartProcess_007',
+  CanStartProcess_007: 'canStartProcess_007',
 
   // modules roles
   ...Roles_Auth,
@@ -94,7 +94,7 @@ export const Roles = {
 } as const
 ```
 
-To be use like `Roles.Admin`, `Roles.CanStrartProcess_007`, `Roles.MyModule_Admin`, etc.
+To be use like `Roles.Admin`, `Roles.CanStartProcess_007`, `Roles.MyModule_Admin`, etc.
 
 In a module, you will also have a file `Roles_MyModule.ts` _(client side)_ having the list of all the roles of the module.
 

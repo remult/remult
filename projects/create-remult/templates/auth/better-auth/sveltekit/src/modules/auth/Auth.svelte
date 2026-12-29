@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { refreshAll } from "$app/navigation";
   import { remult } from "remult";
   import { Tile } from "../ui";
 
@@ -28,7 +29,7 @@
       <button
         onclick={async () => {
           await authClient.signOut();
-          remult.user = undefined;
+          await refreshAll();
         }}
       >
         Sign Out</button
@@ -54,7 +55,7 @@
             password,
           });
           messageError = res.error?.message ?? "";
-          remult.initUser();
+          await refreshAll();
         }}
       >
         Sign Up
@@ -63,7 +64,7 @@
         class="button"
         onclick={async () => {
           await authClient.signIn.email({ email, password });
-          remult.initUser();
+          await refreshAll();
         }}
       >
         Sign In

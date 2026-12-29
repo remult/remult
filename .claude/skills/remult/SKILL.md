@@ -9,6 +9,26 @@ description: Remult patterns - entities, fields, repo() usage, lifecycle hooks, 
 
 **Need more docs? Fetch <https://remult.dev/llms.txt>** - it's the curated index of every doc page. Pull the specific page you need from there.
 
+## Entity-first, BackendMethod Last
+
+Every client need starts as a `repo()` call on an entity that allows the API. The rules live on the entity, where Remult enforces them on every API path. The logic rides the write, in hooks: a client `repo()` write runs in one transaction, hooks included.
+
+| Need                                                            | Entity API                                                                     |
+| --------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| List, search, count, totals                                     | `find()`, `count()`, `aggregate()`, `groupBy()`                                |
+| An action on a row (dismiss, approve, rename, mute)             | `update(id, {...})` / `delete(id)`, many rows: `updateMany()` / `deleteMany()` |
+| Who may do it, and one more caller later (a manager, an admin)  | `allowApi*` + `apiPrefilter`: widen the rule on the entity                     |
+| Sensitive rows                                                  | `apiPrefilter` down to the caller's own, owner set in `saving`                 |
+| Secret or server-owned field                                    | `includeInApi: false`, field `allowApiUpdate: false`                           |
+| Server decides or checks a value                                | `saving` hook, field `validate`                                                |
+| Side effect (mail, push, external call, rows of another entity) | a hook, server-only parts in an `import.meta.env.SSR` block                    |
+| Computed value, server-side filter                              | `sqlExpression`, `Filter.createCustom`                                         |
+| Another shape (map, tree, merged lists)                         | shape the rows on the client                                                   |
+
+`BackendMethod` is the escape hatch, for when nothing is read or saved through an entity (proxying an external API) or the entity version would be contrived. Before writing one, state which row above fails and why.
+
+**Red flag:** a BackendMethod whose body is `repo()` calls behind a hand-written permission check, or an entity closed with `allowApiCrud: false` so that methods can serve it. Both re-write the API by hand: put the rule on the entity and call `repo()` from the client.
+
 ## `repo()` Usage
 
 Always call `repo(Entity)` inline - never store in a variable. It's cheap, context-aware (frontend/backend), and per-request scoped.
@@ -113,17 +133,6 @@ Same pattern in hooks:
 **The shape is mandatory (this is THE thing people get wrong):** `import.meta.env.SSR` is a build-time constant Vite replaces + tree-shakes, so it can only drop a **wrapped block**. The server-only `import()` MUST be inside `if (import.meta.env.SSR) { ... }` (return inside; `throw` after for a returning method). An early `if (!import.meta.env.SSR) return` leaves the import statically reachable -> it stays in the client bundle -> `Module not found`.
 
 For more (abstract-the-call, bundler exclusion), see <https://remult.dev/docs/using-server-only-packages>.
-
-## Entity-first vs. BackendMethod
-
-Remult's main lever: put logic in entity hooks and let clients call `repo(X).insert/update/delete`. Reach for `BackendMethod` only for genuinely cross-entity or client-invisible flows.
-
-| Entity hook (preferred)    | BackendMethod (when needed)                |
-| -------------------------- | ------------------------------------------ |
-| Default a field on insert  | Multi-entity transactions                  |
-| Per-row validation         | Aggregations across many repos             |
-| Single-row side effects    | Cross-entity bulk/clone ops                |
-| Image optimization on save | Reads from entities not exposed to clients |
 
 ## Repository Methods - `upsert`
 

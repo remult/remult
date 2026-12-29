@@ -1,5 +1,5 @@
 import express from 'express'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import axios from 'axios'
 import {
   BackendMethod,
@@ -35,11 +35,29 @@ class Item {
   }
 }
 
+@Entity<PrefilteredItem>('prefilteredItems', {
+  allowApiCrud: true,
+  apiPrefilter: () => ({ owner: 'ada' }),
+})
+class PrefilteredItem {
+  @Fields.integer()
+  id = 0
+  @Fields.string()
+  owner = ''
+  @Fields.boolean()
+  touched = false
+  @BackendMethod({ allowed: true })
+  async touch() {
+    this.touched = true
+    await remult.repo(PrefilteredItem).save(this)
+  }
+}
+
 describe('defaultErrorStatus', () => {
   const port = 3016
   const dataProvider = new InMemoryDataProvider()
   const api = remultApi({
-    entities: [Item],
+    entities: [Item, PrefilteredItem],
     dataProvider,
     defaultErrorStatus: 500,
   })
@@ -108,8 +126,63 @@ describe('defaultErrorStatus', () => {
         .repo(Item)
         .deleteMany({ where: { id: item.id } })
       await expect(item.touch()).rejects.toMatchObject({
-        message: 'not found or too many matches',
-        httpStatusCode: 400,
+        message: 'Not found',
+        httpStatusCode: 404,
       })
     }))
+
+  describe('a backend method on an entity with a function apiPrefilter', () => {
+    const touched = async () =>
+      (
+        await new Remult(dataProvider).repo(PrefilteredItem).find({
+          orderBy: { id: 'asc' },
+        })
+      ).map((row) => row.touched)
+
+    beforeEach(async () => {
+      const repo = new Remult(dataProvider).repo(PrefilteredItem)
+      await repo.deleteMany({ where: { id: { $gt: 0 } } })
+      await repo.insert([
+        { id: 1, owner: 'ada' },
+        { id: 2, owner: 'bob' },
+      ])
+    })
+
+    it('runs on a row the prefilter reaches', () =>
+      asClient(async () => {
+        const row = remult
+          .repo(PrefilteredItem)
+          .fromJson({ id: 1, owner: 'ada' }, false)
+        await row.touch()
+        expect(await touched()).toEqual([true, false])
+      }))
+
+    it('answers 404 for a row the prefilter hides', () =>
+      asClient(async () => {
+        const row = remult
+          .repo(PrefilteredItem)
+          .fromJson({ id: 2, owner: 'bob' }, false)
+        await expect(row.touch()).rejects.toMatchObject({
+          message: 'Not found',
+          httpStatusCode: 404,
+        })
+        expect(await touched()).toEqual([false, false])
+      }))
+
+    it('answers 400 for an id that matches several rows', () =>
+      asClient(async () => {
+        dataProvider.rows['prefilteredItems'].push({
+          id: 1,
+          owner: 'ada',
+          touched: false,
+        })
+        const row = remult
+          .repo(PrefilteredItem)
+          .fromJson({ id: 1, owner: 'ada' }, false)
+        await expect(row.touch()).rejects.toMatchObject({
+          message: 'too many matches',
+          httpStatusCode: 400,
+        })
+      }))
+  })
 })

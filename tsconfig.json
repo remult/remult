@@ -27,7 +27,13 @@
       "remult": ["projects/core"],
       "rmb": ["projects/migration-builder"],
       "remult/*": ["projects/core/*"],
-      "@remult/*": ["projects/*"]
+      "@remult/*": ["projects/*"],
+      // better-auth's optional peers (mongodb 6+, vite 8) clash with this repo's, so dev uses its core
+      "better-auth": ["node_modules/@better-auth/core/dist/index.d.mts"],
+      "better-auth/adapters": [
+        "node_modules/@better-auth/core/dist/db/adapter/index.d.mts"
+      ],
+      "better-auth/db": ["node_modules/@better-auth/core/dist/db/index.d.mts"]
     }
   },
   "exclude": []

@@ -10,6 +10,7 @@ import {
   getEntityRef,
 } from '../../core'
 import type { ClassType } from '../../core/classType'
+import { DataApi, type DataApiResponse } from '../../core/src/data-api'
 import { allDbTests } from './shared-tests'
 import { entity } from '../tests/dynamic-classes'
 import {
@@ -244,7 +245,9 @@ describe('Rest', () => {
         "realStoredPassword": undefined,
       }
     `)
-    expect((await repoServer(User).findId(1))!.realStoredPassword).toBe('secret')
+    expect((await repoServer(User).findId(1))!.realStoredPassword).toBe(
+      'secret',
+    )
   })
   it('aggregate sould match count when using or', async () => {
     @Entity('tasks_123', {
@@ -265,5 +268,89 @@ describe('Rest', () => {
       })
       .paginator()
     expect(r.aggregates.$count).toBe(r.items.length)
+  })
+  describe('apiPreprocessFilter on every api path', () => {
+    const paths: Record<string, (api: DataApi, res: DataApiResponse) => any> = {
+      get: (api, res) => api.get(res, 2),
+      put: (api, res) => api.put(res, request(), 2, { title: 'changed' }),
+      delete: (api, res) => api.delete(res, 2),
+      'updateMany all': (api, res) =>
+        api.httpPost(
+          res,
+          request('updateMany'),
+          { where: 'all', set: { title: 'changed' } },
+          async () => ({}),
+        ),
+      'deleteMany all': (api, res) =>
+        api.httpPost(
+          res,
+          request('deleteMany'),
+          { where: 'all' },
+          async () => ({}),
+        ),
+    }
+    function request(action?: string) {
+      return { get: (key: string) => (key === '__action' ? action : undefined) }
+    }
+    async function run(
+      path: string,
+      apiPreprocessFilter: (filter: any) => any,
+    ) {
+      const task = entity(
+        'tasks',
+        {
+          id: Fields.integer(),
+          tenant: Fields.string(),
+          title: Fields.string(),
+        },
+        { allowApiCrud: true, apiPreprocessFilter },
+      )
+      const r = repoServer(task)
+      await r.insert([
+        { id: 1, tenant: 'a', title: 'original' },
+        { id: 2, tenant: 'b', title: 'original' },
+      ])
+      let result: any[] = []
+      const response = new Proxy({} as DataApiResponse, {
+        get:
+          (_, name) =>
+          (...args: any[]) => {
+            result = [name, ...args]
+          },
+      })
+      await paths[path](new DataApi(r, serverRemult), response)
+      return { result, tenantB: await r.findId(2) }
+    }
+    it.each(Object.keys(paths))(
+      '%s is forbidden when it throws',
+      async (path) => {
+        const { result, tenantB } = await run(path, () => {
+          throw new ForbiddenError('not allowed')
+        })
+        expect(result).toEqual(['forbidden', 'not allowed'])
+        expect(tenantB).toMatchObject({ tenant: 'b', title: 'original' })
+      },
+    )
+    it.each(Object.keys(paths))('%s is narrowed by it', async (path) => {
+      const { result, tenantB } = await run(path, (filter) => ({
+        $and: [filter, { tenant: 'a' }],
+      }))
+      expect(result).toEqual(
+        path === 'updateMany all'
+          ? ['success', { updated: 1 }]
+          : path === 'deleteMany all'
+            ? ['success', { deleted: 1 }]
+            : ['notFound'],
+      )
+      expect(tenantB).toMatchObject({ tenant: 'b', title: 'original' })
+    })
+    it('cannot lose the id condition', async () => {
+      const { result } = await run('get', (filter) => {
+        delete filter.id
+        filter.tenant = 'a'
+        return filter
+      })
+      expect(result).toEqual(['notFound'])
+    })
   })
 })

@@ -84,7 +84,7 @@ Follow these steps only if you want to use `liveQuery` in the app
    })
    ```
 
-7. Next, we'll need to create a route that `ably`'s client on the front-end will use to get a `token` for a user that wants to subscribe to a channel - in the `src/app/api` folder, createa folder called `getAblyToken` and in it create a file called `route.ts`
+7. Next, we'll need to create a route that `ably`'s client on the front-end will use to get a `token` for a user that wants to subscribe to a channel - in the `src/app/api` folder, create a folder called `getAblyToken` and in it create a file called `route.ts`
 
    ```ts
    // src/app/api/getAblyToken/route.ts
