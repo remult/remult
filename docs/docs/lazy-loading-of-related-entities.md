@@ -2,7 +2,7 @@
 
 When an `entity` is loaded, its `many to one` relation fields are also automatically loaded, using a cache mechanism to prevent the reload of an already loaded `entity`. To disable that, set the `lazy` option to `true`.
 
-let's use the example in [entity relations](entity-relations)
+Let's use the example in [entity relations](entity-relations)
 
 ```ts{10}
 @Entity("tasks", {

@@ -41,7 +41,7 @@
 - [React](https://remult.dev/docs/installation/framework/react): React + Vite frontend integration with experimentalDecorators and a /api proxy to the API server.
 - [Angular](https://remult.dev/docs/installation/framework/angular): Angular frontend integration with proxy.conf.json forwarding /api calls to the separate API server.
 - [Vue](https://remult.dev/docs/installation/framework/vue): Vue + Vite frontend integration with experimentalDecorators and a /api proxy to the API server.
-- [Sveltekit](https://remult.dev/docs/installation/framework/sveltekit): SvelteKit integration via a [...remult] +server.ts route using remultApi from remult/remult-sveltekit.
+- [SvelteKit](https://remult.dev/docs/installation/framework/sveltekit): SvelteKit integration via a [...remult] +server.ts route using remultApi from remult/remult-sveltekit.
 - [Next.js](https://remult.dev/docs/installation/framework/nextjs): Next.js integration via a catch-all dynamic API route calling remultApi from remult/remult-next.
 - [SolidStart](https://remult.dev/docs/installation/framework/solid): SolidStart integration via a catch-all dynamic API route calling remultApi from remult/remult-solid-start.
 - [Nuxt](https://remult.dev/docs/installation/framework/nuxt): Nuxt integration via a server/api catch-all route using remultApi from remult/remult-nuxt.
@@ -76,7 +76,8 @@
 - [Access Control](https://remult.dev/docs/access-control): Entity-level (allowApi*), row-level (apiPrefilter), and field-level (includeInApi, allowApiUpdate) authorization patterns.
 - [Admin UI](https://remult.dev/docs/admin-ui): Built-in /api/admin CRUD UI with entity diagram, gated by allow and configurable via the admin option.
 - [Modules](https://remult.dev/docs/modules): Modules system (3.0.6+) - bundle entities, controllers, and server code as local, library, or cloned packages.
-- [Community modules](https://remult.dev/docs/modules-community): Curated list of community modules - Better-Auth, ChangeLog, Cron, Mail.
+- [Remult modules](https://remult.dev/docs/modules-remult): Modules shipped in the remult package - Better-Auth database adapter (remult/module/better-auth), entity generation, options.
+- [Community modules](https://remult.dev/docs/modules-community): Curated list of community modules - ChangeLog, Cron, Mail.
 
 ### Escape Hatches
 - [Custom/SQL Filters](https://remult.dev/docs/custom-filter): Filter.createCustom - reusable, parameterized server-side filters callable from the frontend.

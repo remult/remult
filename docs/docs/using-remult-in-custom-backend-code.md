@@ -149,7 +149,7 @@ export async function GET(req: Request) {
 }
 ```
 
-== Sveltekit
+== SvelteKit
 
 You can use the `withRemult` method in specific routes
 

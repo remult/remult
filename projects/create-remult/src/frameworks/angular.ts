@@ -8,6 +8,7 @@ export const angular: Framework = {
   name: "angular",
   display: "Angular",
   url: "https://angular.dev/",
+  devUrl: "http://localhost:4200",
   distLocation: (name: string) => `dist/${name}/browser`,
   writeFiles: (args) => {
     if (args.authInfo) {

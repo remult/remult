@@ -175,7 +175,7 @@ console.table(
 ```
 
 ::: details Side Note
-In this option, `city` is always calculated, and the `sqlExpression` is always executed. Not a big deal, but it's woth mentioning. (Check out Option 5 for a solution)
+In this option, `city` is always calculated, and the `sqlExpression` is always executed. Not a big deal, but it's worth mentioning. (Check out Option 5 for a solution)
 :::
 
 ## Option 5 - Dedicated entity

@@ -350,7 +350,6 @@ async function init() {
     pkg.dependencies = sortObject({
       ...pkg.dependencies,
       remult: "latest",
-      // remult: "3.1.0-next.1",
       ...db.dependencies,
       ...safeServer.dependencies,
       ...authInfo?.dependencies?.(safeServerName),
@@ -391,7 +390,7 @@ async function init() {
   const envFile = fw.envFile || ".env";
 
   if (authInfo) {
-    authInfo.envVariables?.forEach((env) => {
+    authInfo.envVariables?.(fw).forEach((env) => {
       envVariables.push(env);
     });
   }

@@ -74,6 +74,11 @@ export const appendSp = (
 }
 
 /**
+ * Encode a path param, so a `/` or `?` in a value can't change the url
+ */
+export const encodeParam = (v: unknown) => encodeURIComponent(String(v))
+
+/**
  * get the current search params
  * 
  * Could be use like this:
@@ -106,7 +111,7 @@ export const routes = [
 /**
  * To be used like this: 
  * ```ts
- * import { route } from './ROUTES'
+ * import { route } from '#lib/ROUTES.js'
  * 
  * route('site_id', { id: 1 })
  * ```
@@ -127,7 +132,7 @@ export function route<T extends keyof AllTypes>(key: T, ...params: any[]): strin
 *
 * Full example:
 * ```ts
-* import type { KIT_ROUTES } from '$lib/ROUTES'
+* import type { KIT_ROUTES } from '#lib/ROUTES.js'
 * import { kitRoutes } from 'vite-plugin-kit-routes'
 *
 * kitRoutes<KIT_ROUTES>({

@@ -76,7 +76,7 @@ export const api = remultApi({}) // [!code highlight]
 export const { GET, POST, PUT, DELETE } = api
 ```
 
-```ts [Sveltekit]
+```ts [SvelteKit]
 // src/routes/api/[...remult]/+server.ts
 
 import { remultApi } from 'remult/remult-sveltekit'

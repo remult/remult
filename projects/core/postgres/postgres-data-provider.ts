@@ -115,7 +115,12 @@ export class PostgresDataProvider
         pool: client,
         wrapIdentifier: this.wrapIdentifier,
       })
-      await client.query('COMMIT')
+      const commit = await client.query('COMMIT')
+      // After a failed statement, even one whose error was caught, Postgres answers COMMIT with ROLLBACK.
+      if (commit.command === 'ROLLBACK')
+        throw new Error(
+          'The transaction was rolled back: a statement inside it failed',
+        )
     } catch (err) {
       await client.query('ROLLBACK')
       throw err

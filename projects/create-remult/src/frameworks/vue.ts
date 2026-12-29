@@ -13,6 +13,7 @@ export const vue: Framework = {
   name: "vue",
   display: "Vue",
   url: "https://v3.vuejs.org/",
+  devUrl: "http://localhost:5173",
   canWorkWithVitePluginExpress: true,
   componentFileSuffix: ".vue",
   writeFiles: (args) => {

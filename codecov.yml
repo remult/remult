@@ -1,3 +1,11 @@
+codecov:
+  notify:
+    # one per CircleCI job that uploads coverage
+    after_n_builds: 3
+
+comment:
+  after_n_builds: 3
+
 coverage:
   status:
     project:

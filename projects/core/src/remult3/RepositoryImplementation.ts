@@ -15,6 +15,7 @@ import { Sort, isNullFirstSort } from '../sort.js'
 import {
   GroupByCountMember,
   GroupByForApiKey,
+  isGroupByOperator,
   type GroupByOptions,
   type GroupByResult,
   type ControllerRef,
@@ -377,11 +378,13 @@ export class RepositoryImplementation<entityType>
             } else {
               for (const operation in element) {
                 if (Object.prototype.hasOwnProperty.call(element, operation)) {
+                  if (!isGroupByOperator(operation))
+                    throw new Error('Invalid aggregate sort operation')
                   const direction = element[operation]
                   dpOptions.orderBy.push({
                     field: this.metadata.fields.find(key as string),
                     isDescending: direction === 'desc',
-                    operation: operation as any,
+                    operation,
                   })
                 }
               }
@@ -1107,6 +1110,8 @@ export class RepositoryImplementation<entityType>
                         : result[0]
                       : result
                 })
+                // The find fails through the loader's own promise: a second, unhandled rejection would stop a Node process.
+                .catch(() => {})
             }
           }
         } else {
@@ -1757,7 +1762,7 @@ abstract class rowHelperBase<T> {
   }
   errors?: { [key: string]: string | undefined }
   protected __assertValidity() {
-    if (!this.hasErrors()) throw this.buildErrorInfoObject()
+    if (this.hasErrors()) throw this.buildErrorInfoObject()
   }
   buildErrorInfoObject() {
     let error: ErrorInfo = {
@@ -1817,7 +1822,7 @@ abstract class rowHelperBase<T> {
   }
   hasErrors(): boolean {
     this._subscribers?.reportObserved()
-    return !!!this.error && this.errors == undefined
+    return !!this.error || this.errors != undefined
   }
   copyDataToObject(isNew: boolean = false) {
     let d: any = {}
@@ -1858,8 +1863,7 @@ abstract class rowHelperBase<T> {
     if (classValidatorValidate)
       await classValidatorValidate(this.instance, this)
     await this.__performColumnAndEntityValidations()
-    let r = this.hasErrors()
-    if (!this.hasErrors()) return this.buildErrorInfoObject()
+    if (this.hasErrors()) return this.buildErrorInfoObject()
     else return undefined
   }
   async __validateEntity() {
@@ -2307,10 +2311,10 @@ export class rowHelperImplementation<T>
         } else this.instance[col.key as keyof T] = data[col.key]
       }
     })
+    for (const [key, lu] of this.lookups) lu.id = data[key]
     for (const col of this.info.fields) {
       let lu = this.lookups.get(col.key)
       if (lu) {
-        lu.id = data[col.key]
         if (loadItems === undefined) {
           if (!col.options.lazy && !getRelationFieldInfo(col))
             await lu.waitLoad()

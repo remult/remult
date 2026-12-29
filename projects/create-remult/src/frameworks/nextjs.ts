@@ -7,6 +7,7 @@ export const nextJs: Framework = {
   name: "nextjs",
   display: "Next.js",
   url: "https://nextjs.org/",
+  devUrl: "http://localhost:3000",
 
   envFile: ".env.local",
   serverInfo: {
@@ -32,11 +33,9 @@ export const nextJs: Framework = {
         path.join(root, "next.config.mjs"),
         `/** @type {import('next').NextConfig} */
 const nextConfig = {
-  experimental: {
-    serverComponentsExternalPackages: [${externalPackages
+  serverExternalPackages: [${externalPackages
       .map((x) => `"${x}"`)
       .join(",")}],
-  },
 };
 
 export default nextConfig;

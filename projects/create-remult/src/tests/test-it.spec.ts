@@ -1,6 +1,7 @@
 import { expect, test, describe } from "vitest";
 import spawn from "cross-spawn";
 import fs from "fs";
+import os from "os";
 import { emptyDir } from "../utils/empty-dir";
 import { setTimeout } from "timers/promises";
 import {
@@ -17,7 +18,10 @@ import path from "path";
 import { react, writeAppTsxAndReadme } from "../frameworks/react";
 
 import { nextJs, removeJs } from "../frameworks/nextjs";
-import { adjustEnvVariablesForSveltekit } from "../frameworks/sveltekit";
+import {
+  adjustEnvVariablesForSveltekit,
+  buildEnvFile,
+} from "../frameworks/sveltekit";
 import { buildApiFile } from "../utils/buildApiFile";
 import { Auths } from "../AUTH.js";
 
@@ -64,8 +68,7 @@ describe("api file variations", async () => {
         }),
         modules: [
           auth({
-            // Add some roles to some users with env variable.
-            // SUPER_ADMIN_EMAILS
+            ROLES_SUPER_ADMIN_EMAILS: process.env["ROLES_SUPER_ADMIN_EMAILS"],
           }),
         ],
       });"
@@ -85,8 +88,8 @@ describe("api file variations", async () => {
     ).toMatchInlineSnapshot(`
       "import { remultApi } from "remult/remult-sveltekit";
       import { createKnexDataProvider } from "remult/remult-knex";
-      import { MSSQL_SERVER, MSSQL_DATABASE, MSSQL_USER, MSSQL_PASSWORD, MSSQL_INSTANCE } from "$env/static/private";
-      import { building } from "$app/environment";
+      import { MSSQL_SERVER, MSSQL_DATABASE, MSSQL_USER, MSSQL_PASSWORD, MSSQL_INSTANCE, ROLES_SUPER_ADMIN_EMAILS } from "$app/env/private";
+      import { building } from "$app/env";
       import { auth } from "../modules/auth/server/index";
         
       export const api = remultApi({
@@ -106,8 +109,7 @@ describe("api file variations", async () => {
         }),
         modules: [
           auth({
-            // Add some roles to some users with env variable.
-            // SUPER_ADMIN_EMAILS
+            ROLES_SUPER_ADMIN_EMAILS: ROLES_SUPER_ADMIN_EMAILS,
           }),
         ],
       });"
@@ -127,8 +129,8 @@ describe("api file variations", async () => {
     ).toMatchInlineSnapshot(`
       "import { remultApi } from "remult/remult-sveltekit";
       import { MongoClient } from "mongodb";
-      import { MONGO_URL, MONGO_DB } from "$env/static/private";
-      import { building } from "$app/environment";
+      import { MONGO_URL, MONGO_DB, ROLES_SUPER_ADMIN_EMAILS } from "$app/env/private";
+      import { building } from "$app/env";
       import { MongoDataProvider } from "remult/remult-mongo";
       import { auth } from "../modules/auth/server/index";
         
@@ -140,12 +142,56 @@ describe("api file variations", async () => {
         },
         modules: [
           auth({
-            // Add some roles to some users with env variable.
-            // SUPER_ADMIN_EMAILS
+            ROLES_SUPER_ADMIN_EMAILS: ROLES_SUPER_ADMIN_EMAILS,
           }),
         ],
       });"
     `);
+  });
+  test("svelteKit db without env variables", () => {
+    expect(
+      adjustEnvVariablesForSveltekit(
+        buildApiFile(
+          DATABASES.sqlite3,
+          FRAMEWORKS.find((x) => x.name === "sveltekit")?.serverInfo!,
+          null,
+          false,
+          false,
+        ),
+      ),
+    ).toMatchInlineSnapshot(`
+      "import { remultApi } from "remult/remult-sveltekit";
+      import { SqlDatabase } from "remult";
+      import { building } from "$app/env";
+      import sqlite3 from "sqlite3";
+      import { Sqlite3DataProvider  } from "remult/remult-sqlite3";
+        
+      export const api = remultApi({
+        dataProvider: building ? undefined : new SqlDatabase( 
+          new Sqlite3DataProvider (new sqlite3.Database('./mydb.sqlite')), 
+        ),
+      });"
+    `);
+  });
+  test("svelteKit env file", () => {
+    const sveltekit = FRAMEWORKS.find((x) => x.name === "sveltekit")!;
+    expect(
+      buildEnvFile([
+        { key: "DATABASE_URL", comment: "Database connection information" },
+        ...Auths["better-auth"]!.envVariables!(sveltekit),
+      ]),
+    ).toMatchInlineSnapshot(`
+      "import { defineEnvVars } from "@sveltejs/kit/env";
+
+      export const variables = defineEnvVars({
+        DATABASE_URL: { description: "Database connection information" },
+        BETTER_AUTH_SECRET: { description: "Secret key for authentication. (You can use Online UUID generator: https://www.uuidgenerator.net)" },
+        ORIGIN: { description: "Public URL of your app, used as better-auth base URL." },
+        ROLES_SUPER_ADMIN_EMAILS: { description: "List of emails that get all roles. (comma separated)", schema: (value) => value },
+      });
+      "
+    `);
+    expect(buildEnvFile([])).toBeUndefined();
   });
   test("with auth", () => {
     expect(
@@ -163,8 +209,7 @@ describe("api file variations", async () => {
       export const api = remultApi({
         modules: [
           auth({
-            // Add some roles to some users with env variable.
-            // SUPER_ADMIN_EMAILS
+            ROLES_SUPER_ADMIN_EMAILS: process.env["ROLES_SUPER_ADMIN_EMAILS"],
           }),
         ],
       });"
@@ -422,6 +467,48 @@ describe.sequential("test-write-react stuff", async () => {
         "
       `);
   });
+  test.each([
+    { name: "MySQL", db: DATABASES.mysql, withKnex: true },
+    { name: "MSSQL", db: DATABASES.mssql, withKnex: true },
+    { name: "JSON", db: DATABASES.json, withKnex: false },
+  ])("generates a Next.js 15 config for $name", ({ db, withKnex }) => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "create-remult-next-"));
+    try {
+      fs.mkdirSync(path.join(root, "src", "app"), { recursive: true });
+      const configPath = path.join(root, "next.config.mjs");
+      const originalConfig = fs.readFileSync(
+        "templates/nextjs/next.config.mjs",
+        "utf8",
+      );
+      fs.writeFileSync(configPath, originalConfig);
+      fs.writeFileSync(
+        path.join(root, "package.json"),
+        JSON.stringify({
+          dependencies: "dependencies" in db ? db.dependencies : {},
+        }),
+      );
+
+      nextJs.writeFiles!({
+        ...basicArgs,
+        root,
+        db,
+        authInfo: null,
+        framework: nextJs,
+        server: nextJs.serverInfo!,
+      });
+
+      const generatedConfig = fs.readFileSync(configPath, "utf8");
+      if (withKnex) {
+        expect(generatedConfig).toContain('serverExternalPackages: ["knex"]');
+        expect(generatedConfig).not.toContain("experimental");
+        expect(generatedConfig).not.toContain("serverComponentsExternalPackages");
+      } else {
+        expect(generatedConfig).toBe(originalConfig);
+      }
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+  });
   test.sequential("remove .js", () => {
     expect(
       removeJs(`import type { ProviderType } from "./server/auth.js";
@@ -454,8 +541,7 @@ import { Roles } from "./Roles.js";`),
         entities: [Task],
         modules: [
           auth({
-            // Add some roles to some users with env variable.
-            // SUPER_ADMIN_EMAILS
+            ROLES_SUPER_ADMIN_EMAILS: process.env["ROLES_SUPER_ADMIN_EMAILS"],
           }),
         ],
       });

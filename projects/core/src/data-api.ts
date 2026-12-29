@@ -16,7 +16,7 @@ import { getRelationFieldInfo } from './remult3/relationInfoMember.js'
 import {
   GroupByCountMember,
   GroupByForApiKey,
-  type GroupByOptions,
+  isGroupByOperator,
   type EntityFilter,
   type EntityMetadata,
   type FindOptions,
@@ -120,25 +120,35 @@ export class DataApi<T = unknown> {
     request: DataApiRequest,
     body: any,
   ) {
-    return await doTransaction(this.remult, async () => {
-      let result: any[] = []
+    // a matching row is returned as is
+    if (!this.repository.metadata.apiReadAllowed) {
+      response.forbidden()
+      return
+    }
+    let result: any[] = []
+    await doTransaction(this.remult, async () => {
       for (const item of body) {
         let where = await this.buildWhere(request, { where: item.where })
         Filter.throwErrorIfFilterIsEmpty(where, 'upsert')
-        let r = await this.repository.find({
+        let r = await this.currentRepository().find({
           where,
           include: this.includeNone(),
         })
         if (r.length == 0) {
-          result.push(await this.post({ ...item.where, ...item.set }, request))
+          result.push(
+            await this.insertNoTransaction(
+              { ...item.where, ...item.set },
+              request,
+            ),
+          )
         } else {
           if (item.set !== undefined) {
             result.push(await this.actualUpdate(r[0], item.set, request))
           } else result.push(this.repository.getEntityRef(r[0]).toApiJson())
         }
       }
-      response.success(result)
     })
+    response.success(result)
   }
 
   async query(response: DataApiResponse, request: DataApiRequest, body: any) {
@@ -148,6 +158,8 @@ export class DataApi<T = unknown> {
     }
     try {
       let { aggregate, ...rest } = body
+      // Validate before starting either of the parallel reads.
+      const orderBy = this.parseAggregateOrderBy(aggregate?.orderBy)
       // The aggregate summarizes the whole filtered set, so it must not inherit
       // the items query's paging/sorting/selection.
       const aggregateRequest: DataApiRequest = {
@@ -158,7 +170,11 @@ export class DataApi<T = unknown> {
       }
       let [{ r }, [aggregates]] = await Promise.all([
         this.getArrayImpl(request, rest),
-        this.groupBy(aggregateRequest, { ...aggregate, where: body.where }),
+        this.groupByImpl(
+          aggregateRequest,
+          { ...aggregate, where: body.where },
+          orderBy,
+        ),
       ])
       return response.success({
         items: r,
@@ -201,8 +217,8 @@ export class DataApi<T = unknown> {
     try {
       let deleted = 0
       let where = await this.prepareWhereForManyOperation(body, request)
-      return await doTransaction(this.remult, async () => {
-        for await (const x of this.repository.query({
+      await doTransaction(this.remult, async () => {
+        for await (const x of this.currentRepository().query({
           where,
           include: this.includeNone(),
           aggregate: undefined!,
@@ -210,8 +226,8 @@ export class DataApi<T = unknown> {
           await this.actualDelete(x)
           deleted++
         }
-        response.success({ deleted })
       })
+      response.success({ deleted })
     } catch (err: any) {
       this.handleError(response, err)
     }
@@ -220,11 +236,11 @@ export class DataApi<T = unknown> {
     body: any,
     request: DataApiRequest,
   ) {
-    let where: EntityFilter<any> | undefined = undefined
-    if (body?.where !== 'all') {
-      where = await this.buildWhere(request, body)
-      Filter.throwErrorIfFilterIsEmpty(where, 'deleteMany')
-    }
+    // 'all' skips the client filter, never the apiPrefilter or the apiPreprocessFilter
+    if (body?.where === 'all')
+      return await this.buildWhere(undefined!, undefined)
+    const where = await this.buildWhere(request, body)
+    Filter.throwErrorIfFilterIsEmpty(where, 'deleteMany')
     return where
   }
 
@@ -232,33 +248,41 @@ export class DataApi<T = unknown> {
     if (!this.repository.metadata.apiReadAllowed) {
       throw new ForbiddenError()
     }
-    let findOptions = await this.findOptionsFromRequest(request, body)
-    let orderBy: any = {}
-    if (body?.orderBy) {
-      for (const element of body?.orderBy) {
-        const direction = element.isDescending ? 'desc' : 'asc'
-        if (
-          element.operation !== 'count' &&
-          !this.fieldIsInApi(element.field)
-        )
-          continue
-        switch (element.operation) {
-          case undefined:
-            orderBy[element.field] = direction
-            break
+    return this.groupByImpl(
+      request,
+      body,
+      this.parseAggregateOrderBy(body?.orderBy),
+    )
+  }
 
-          case 'count':
-            orderBy[GroupByCountMember] = direction
-            break
-          default:
-            orderBy[element.field] = {
-              ...orderBy[element.field],
-              [element.operation]: direction,
-            }
-            break
-        }
+  private parseAggregateOrderBy(items: any) {
+    const orderBy: Record<string, any> = {}
+    for (const { field, operation, isDescending } of items ?? []) {
+      const direction = isDescending ? 'desc' : 'asc'
+      if (operation === 'count') {
+        orderBy[GroupByCountMember] = direction
+        continue
       }
+      if (operation !== undefined && !isGroupByOperator(operation))
+        throw {
+          message: 'Invalid aggregate sort operation',
+          httpStatusCode: 400,
+        } satisfies ErrorInfo
+      if (!this.fieldIsInApi(field)) continue
+      orderBy[field] =
+        operation === undefined
+          ? direction
+          : { ...orderBy[field], [operation]: direction }
     }
+    return orderBy
+  }
+
+  private async groupByImpl(
+    request: DataApiRequest,
+    body: any,
+    orderBy: Record<string, any>,
+  ) {
+    const findOptions = await this.findOptionsFromRequest(request, body)
     const group = this.fieldsInApi(body?.groupBy)
     const min = this.fieldsInApi(body?.min)
     const max = this.fieldsInApi(body?.max)
@@ -274,7 +298,7 @@ export class DataApi<T = unknown> {
       min,
       max,
       distinctCount: this.fieldsInApi(body?.distinctCount),
-      orderBy: orderBy,
+      orderBy,
     })
     if (group)
       result.forEach((x) => {
@@ -462,21 +486,30 @@ export class DataApi<T = unknown> {
         },
       })
       f = this.omitFieldsHiddenFromApi(f)
-      if (this.repository.metadata.options.apiPreprocessFilter) {
-        f = await this.repository.metadata.options.apiPreprocessFilter(f, {
-          metadata: this.repository.metadata,
-          getFilterPreciseValues: async (filter?: EntityFilter<any>) => {
-            return Filter.getPreciseValues(
-              this.repository.metadata,
-              filter || f,
-            )
-          },
-        })
-      }
-      where.push(f)
-    }
+      where.push(await this.preprocessFilter(f))
+    } else if (this.repository.metadata.options.apiPreprocessFilter)
+      where.push(await this.preprocessFilter({}))
 
     return { $and: where }
+  }
+
+  private async preprocessFilter(
+    filter: EntityFilter<any>,
+  ): Promise<EntityFilter<any>> {
+    if (this.repository.metadata.options.apiPreprocessFilter) {
+      return await this.repository.metadata.options.apiPreprocessFilter(
+        filter,
+        {
+          metadata: this.repository.metadata,
+          getFilterPreciseValues: async (filterToInspect?: EntityFilter<any>) =>
+            Filter.getPreciseValues(
+              this.repository.metadata,
+              filterToInspect || filter,
+            ),
+        },
+      )
+    }
+    return filter
   }
 
   // A hidden field is not on the api, same as a field that is not on the entity.
@@ -511,38 +544,50 @@ export class DataApi<T = unknown> {
     response: DataApiResponse,
     id: any,
     what: (row: T) => Promise<void>,
+    transactional = false,
   ) {
     try {
-      var where: EntityFilter<any>[] = [
-        this.repository.metadata.idMetadata.getIdFilter(id),
-      ]
+      const { idMetadata } = this.repository.metadata
+      var where: EntityFilter<any>[] = [idMetadata.getIdFilter(id)]
       if (this.repository.metadata.options.apiPrefilter) {
         if (typeof this.repository.metadata.options.apiPrefilter === 'function')
           where.push(await this.repository.metadata.options.apiPrefilter())
         else where.push(this.repository.metadata.options.apiPrefilter)
       }
+      // its own copy, so the callback can't change the id condition
+      if (this.repository.metadata.options.apiPreprocessFilter)
+        where.push(await this.preprocessFilter(idMetadata.getIdFilter(id)))
 
-      await this.repository
-        .find({
-          where: { $and: where } as EntityFilter<any>,
-          include: this.includeNone(),
+      const run = async (repository: Repository<T>) =>
+        await repository
+          .find({
+            where: { $and: where } as EntityFilter<any>,
+            include: this.includeNone(),
+          })
+          .then(async (r) => {
+            if (r.length == 0) response.notFound()
+            else if (r.length > 1)
+              response.error(
+                {
+                  message:
+                    `id "${id}" is not unique for entity ` +
+                    this.repository.metadata.key,
+                },
+                this.repository.metadata,
+                400,
+              )
+            else await what(r[0])
+          })
+      // A proxy (RestDataProvider) can't open a transaction: the server it forwards to runs its own.
+      if (transactional && !this.remult.dataProvider.isProxy)
+        await doTransaction(this.remult, async () => {
+          await run(this.currentRepository())
         })
-        .then(async (r) => {
-          if (r.length == 0) response.notFound()
-          else if (r.length > 1)
-            response.error(
-              {
-                message:
-                  `id "${id}" is not unique for entity ` +
-                  this.repository.metadata.key,
-              },
-              this.repository.metadata,
-              400,
-            )
-          else await what(r[0])
-        })
+      else await run(this.repository)
+      return true
     } catch (err: any) {
-      response.error(err, this.repository.metadata)
+      this.handleError(response, err)
+      return false
     }
   }
   async updateManyThroughPutRequest(
@@ -567,9 +612,9 @@ export class DataApi<T = unknown> {
   ) {
     try {
       let where = await this.prepareWhereForManyOperation(body, request)
-      return await doTransaction(this.remult, async () => {
-        let updated = 0
-        for await (const x of this.repository.query({
+      let updated = 0
+      await doTransaction(this.remult, async () => {
+        for await (const x of this.currentRepository().query({
           where,
           include: this.includeNone(),
           aggregate: undefined!,
@@ -577,8 +622,8 @@ export class DataApi<T = unknown> {
           await this.actualUpdate(x, body.set, request)
           updated++
         }
-        response.success({ updated })
       })
+      response.success({ updated })
     } catch (err: any) {
       this.handleError(response, err)
     }
@@ -591,6 +636,8 @@ export class DataApi<T = unknown> {
     doNotSelect?: boolean,
   ) {
     let ref = this.repository.getEntityRef(row) as rowHelperImplementation<T>
+    // the stored row first: the body may rewrite the fields the rule reads
+    if (!ref.apiUpdateAllowed) throw new ForbiddenError()
     await ref._updateEntityBasedOnApi(body)
     if (!ref.apiUpdateAllowed) {
       throw new ForbiddenError()
@@ -609,9 +656,18 @@ export class DataApi<T = unknown> {
     id: any,
     body: any,
   ) {
-    await this.doOnId(response, id, async (row) =>
-      response.success(await this.actualUpdate(row, body, req)),
+    let updated: any
+    let found = false
+    const committed = await this.doOnId(
+      response,
+      id,
+      async (row) => {
+        updated = await this.actualUpdate(row, body, req)
+        found = true
+      },
+      true,
     )
+    if (committed && found) response.success(updated)
   }
   async actualDelete(row: any) {
     if (!this.repository.getEntityRef(row).apiDeleteAllowed) {
@@ -621,50 +677,60 @@ export class DataApi<T = unknown> {
   }
 
   async delete(response: DataApiResponse, id: any) {
-    await this.doOnId(response, id, async (row) => {
-      await this.actualDelete(row)
-      response.deleted()
-    })
+    let found = false
+    const committed = await this.doOnId(
+      response,
+      id,
+      async (row) => {
+        await this.actualDelete(row)
+        found = true
+      },
+      true,
+    )
+    if (committed && found) response.deleted()
   }
 
   async post(body: any, req: DataApiRequest) {
+    // A proxy (RestDataProvider) can't open a transaction: the server it forwards to runs its own.
+    if (!Array.isArray(body) && this.remult.dataProvider.isProxy)
+      return await this.insertNoTransaction(body, req)
+    let result: any
+    await doTransaction(this.remult, async () => {
+      result = await this.insertNoTransaction(body, req)
+    })
+    return result
+  }
+  private async insertNoTransaction(body: any, req: DataApiRequest) {
     let options =
       req.get('_select') === 'none' ? { select: 'none' as const } : undefined
-    const insert = async (what: any) => {
-      let newr = this.repository.create()
+    const repository = this.currentRepository()
+    const create = async (what: any) => {
+      let newr = repository.create()
       await (
-        this.repository.getEntityRef(newr) as rowHelperImplementation<T>
+        repository.getEntityRef(newr) as rowHelperImplementation<T>
       )._updateEntityBasedOnApi(what)
-      if (!this.repository.getEntityRef(newr).apiInsertAllowed) {
+      if (!repository.getEntityRef(newr).apiInsertAllowed) {
         throw new ForbiddenError()
       }
-      await this.repository.getEntityRef(newr).save(options)
-      if (options?.select === 'none') return undefined
-      return this.repository.getEntityRef(newr).toApiJson()
+      return newr
     }
     if (Array.isArray(body)) {
-      let result: any[] = []
-      await doTransaction(this.remult, async () => {
-        const items: T[] = []
-        for (const item of body) {
-          let newr = this.repository.create()
-          await (
-            this.repository.getEntityRef(newr) as rowHelperImplementation<T>
-          )._updateEntityBasedOnApi(item)
-          if (!this.repository.getEntityRef(newr).apiInsertAllowed) {
-            throw new ForbiddenError()
-          }
-          items.push(newr)
-        }
-        const inserted = await this.repository.insert(items, options)
-        if (options?.select === 'none') result = items.map(() => undefined)
-        else
-          result = (inserted as T[]).map((row) =>
-            this.repository.getEntityRef(row).toApiJson(),
-          )
-      })
-      return result
-    } else return await insert(body)
+      const items: T[] = []
+      for (const item of body) items.push(await create(item))
+      const inserted = await repository.insert(items, options)
+      if (options?.select === 'none') return items.map(() => undefined)
+      return (inserted as T[]).map((row) =>
+        repository.getEntityRef(row).toApiJson(),
+      )
+    }
+    const newr = await create(body)
+    await repository.getEntityRef(newr).save(options)
+    if (options?.select === 'none') return undefined
+    return repository.getEntityRef(newr).toApiJson()
+  }
+  // this.repository is bound to the provider outside doTransaction, so a row read or saved through it would skip the rollback.
+  private currentRepository() {
+    return this.remult.repo(this.repository.metadata.entityType)
   }
 }
 
