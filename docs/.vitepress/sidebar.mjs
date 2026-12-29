@@ -152,7 +152,7 @@ export const sidebar = tutorials.reduce(
                 link: '/docs/installation/framework/vue',
               },
               {
-                text: 'Sveltekit',
+                text: 'SvelteKit',
                 link: '/docs/installation/framework/sveltekit',
               },
               {
@@ -298,6 +298,10 @@ export const sidebar = tutorials.reduce(
             link: '/docs/modules',
             collapsed: true,
             items: [
+              {
+                text: 'Remult modules',
+                link: '/docs/modules-remult',
+              },
               {
                 text: 'Community modules',
                 link: '/docs/modules-community',

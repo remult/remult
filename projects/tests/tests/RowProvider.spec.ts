@@ -717,6 +717,11 @@ describe('test number column', () => {
   it('fromInput 1', () => {
     expect(ValueConverters.Number.fromInput!('7.11')).toBe(7.11)
   })
+  it('fromInput empty string is no value, not zero', () => {
+    expect(ValueConverters.Number.fromInput!('')).toBe(undefined)
+    expect(ValueConverters.Integer.fromInput!('')).toBe(undefined)
+    expect(ValueConverters.Number.fromInput!('0')).toBe(0)
+  })
 })
 describe('test datetime column', () => {
   it('stores well', () => {
@@ -766,6 +771,14 @@ describe('test datetime column', () => {
     test(new Date(1976, 5, 16), '1976-06-16')
     test(new Date(2021, 9, 30), '2021-10-30')
     test(new Date(2021, 2, 26), '2021-03-26')
+    // Non-midnight local times must keep their local calendar date,
+    // regardless of the timezone offset direction.
+    test(new Date(2021, 2, 26, 1, 30), '2021-03-26')
+    test(new Date(2021, 2, 26, 23, 30), '2021-03-26')
+    // A date-only string parses to UTC midnight and keeps that date.
+    expect(ValueConverters.DateOnly.toJson!(new Date('2021-03-26'))).toBe(
+      '2021-03-26',
+    )
     ''.toString()
   })
   it('test display value, from and to input', () => {

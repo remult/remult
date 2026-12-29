@@ -87,7 +87,7 @@
         <img src="plus.svg" alt="Add" />
       </button>
     </form>
-    {#each tasks as task, i}
+    {#each tasks as task, i (task.id)}
       <div class="todo__task {task.completed ? 'completed' : ''}">
         <input
           id={task.id}

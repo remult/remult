@@ -78,18 +78,35 @@ For more complex scenarios, you can use `apiPreprocessFilter` to dynamically mod
 
 ```ts
 @Entity<Task>("tasks", {
-  apiPreprocessFilter: async (filter, {getPreciseValues}) => {
-    // Ensure that users can only query tasks for specific customers
-    const preciseValues = await getPreciseValues();
-    if (!preciseValues.customerId) {
-      throw new ForbiddenError("You must specify a valid customerId filter");
-    }
-    return filter;
+  apiPreprocessFilter: (filter) => {
+    if (remult.isAllowed("admin")) return filter
+    // Narrow the filter, so requests by id are restricted too
+    return { $and: [filter, { owner: remult.user!.id }] }
   }
 })
 ```
 
-In this example, `apiPreprocessFilter` uses the `getPreciseValues` method to ensure that users must specify a valid `customerId` filter when querying tasks, allowing for more granular control over the data that is accessible through the API.
+`apiPreprocessFilter` runs for every API request that reads, updates or deletes rows:
+
+- For a list or a count, `filter` is the filter the client sent.
+- For get, update and delete by id, `filter` has only the id.
+- For update and delete of all rows, `filter` is empty.
+
+To inspect the filter, use `getFilterPreciseValues`:
+
+```ts
+@Entity<Task>("tasks", {
+  apiPreprocessFilter: async (filter, { getFilterPreciseValues }) => {
+    const preciseValues = await getFilterPreciseValues()
+    if (!preciseValues.customerId) {
+      throw new ForbiddenError("You must specify a valid customerId filter")
+    }
+    return filter
+  }
+})
+```
+
+This example also blocks requests by id, including saving or deleting a row from the frontend, as their filter has no `customerId`. Narrow the filter, as in the first example, when these should work.
 
 **Note:** The `preciseValues` object includes the actual values that are used in the filter. For example, in the code sample above, if the `customerId` filter specifies the values `'1'`, `'2'`, and `'3'`, then `preciseValues.customerId` will be an array containing these values. This allows you to check and enforce specific filter criteria in your preprocessing logic.
 
@@ -113,9 +130,9 @@ To apply similar filtering logic to backend queries, you can use `backendPrefilt
     // Non-admins can only access rows where they are the owner
     return { owner: remult.user!.id }
   },
-  backendPreprocessFilter: async (filter, {getPreciseValues}) => {
+  backendPreprocessFilter: async (filter, {getFilterPreciseValues}) => {
     // Apply additional filtering logic for backend queries
-    const preciseValues = await getPreciseValues(filter);
+    const preciseValues = await getFilterPreciseValues(filter);
     if (!preciseValues.owner) {
       throw new ForbiddenError("You must specify a valid owner filter");
     }

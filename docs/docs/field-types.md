@@ -6,7 +6,7 @@ llm: "Built-in @Fields decorators - string, number, integer, boolean, date, date
 
 ## Common field types
 
-There are also several built in Field decorators for common use case:
+There are also several built-in Field decorators for common use case:
 
 ### @Fields.string
 
@@ -145,7 +145,7 @@ id:number
 
 ### MongoDB ObjectId Field
 
-To indicate that a field is of type object id, change it's `fieldTypeInDb` to `dbid`.
+To indicate that a field is of type object id, change its `fieldTypeInDb` to `dbid`.
 
 ```ts
 @Fields.string({

@@ -40,7 +40,7 @@ or with a constant
 }
 ```
 
-- A function that get's a `remult` object as a parameter and returns true or false
+- A function that gets a `remult` object as a parameter and returns true or false
 
 ```ts
 { allowApiRead: Allow.authenticated } }
