@@ -1,4 +1,12 @@
-import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest'
 import {
   Entity,
   Fields,
@@ -24,6 +32,12 @@ import { knexTests } from './shared-tests/test-knex'
 import { SqlDbTests } from './shared-tests/sql-db-tests'
 import { testMigrationScript } from '../tests/testHelper.js'
 import { isOfType } from '../../core/src/isOfType.js'
+import { DataApi } from '../../core/src/data-api'
+import { Done } from '../tests/Done'
+import {
+  TestDataApiRequest,
+  TestDataApiResponse,
+} from '../tests/TestDataApiResponse'
 
 PostgresSchemaBuilder.logToConsole = false
 const postgresConnection = process.env.DATABASE_URL
@@ -160,6 +174,53 @@ describe.skipIf(!postgresConnection)('Postgres Tests', () => {
         }
       }),
     ).rejects.toThrowErrorMatchingInlineSnapshot(`[Error: error]`)
+  })
+  describe('api fails when a hook swallowed an sql error', () => {
+    const swallows = entity(
+      't_swallowed_error',
+      { id: Fields.integer(), name: Fields.string() },
+      {
+        allowApiCrud: true,
+        saved: async () => {
+          try {
+            await SqlDatabase.getDb(remult.dataProvider).execute(
+              'select * from no_such_table',
+            )
+          } catch {}
+        },
+      },
+    )
+    let api: DataApi<{ id: number; name: string }>
+    let t: TestDataApiResponse
+    let d: Done
+    beforeEach(async () => {
+      const r = await createEntity(swallows)
+      await r.insert({ id: 1, name: 'noam' })
+      api = new DataApi(r, remult)
+      t = new TestDataApiResponse()
+      d = new Done()
+      t.error = () => d.ok()
+    })
+    afterEach(async () => {
+      d.test()
+      expect(await remult.repo(swallows).count({ name: 'noam' })).toBe(1)
+    })
+    it('put', async () => {
+      await api.put(t, new TestDataApiRequest(), 1, { name: 'yael' })
+    })
+    it('update many', async () => {
+      await api.updateManyImplementation(t, new TestDataApiRequest(), {
+        where: { id: 1 },
+        set: { name: 'yael' },
+      })
+    })
+    it('upsert', async () => {
+      await api
+        .upsertMany(t, new TestDataApiRequest(), [
+          { where: { id: 1 }, set: { name: 'yael' } },
+        ])
+        .catch(() => d.ok())
+    })
   })
   it('text operator value stays a value without standard_conforming_strings', async () => {
     const r = await createEntity(

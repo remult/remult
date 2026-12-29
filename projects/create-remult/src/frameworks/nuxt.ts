@@ -9,6 +9,7 @@ export const nuxt: Framework = {
   name: "nuxt",
   display: "Nuxt",
   url: "https://nuxt.com/",
+  devUrl: "http://localhost:3000",
 
   serverInfo: {
     name: "nuxt",

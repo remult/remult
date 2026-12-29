@@ -488,6 +488,10 @@ export const GroupByOperators = [
   'max',
   'distinctCount',
 ] as const
+export type GroupByOperator = (typeof GroupByOperators)[number]
+export function isGroupByOperator(value: unknown): value is GroupByOperator {
+  return GroupByOperators.some((operator) => operator === value)
+}
 export type GroupByResult<
   entityType,
   groupByFields extends (keyof entityType)[],

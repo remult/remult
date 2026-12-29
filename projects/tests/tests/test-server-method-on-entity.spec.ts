@@ -91,7 +91,7 @@ class b extends EntityBase {
   @Field(() => a)
   a!: a
 }
-@Entity('c')
+@Entity('c', { allowApiUpdate: true })
 class c extends EntityBase {
   @Fields.integer()
   id!: number

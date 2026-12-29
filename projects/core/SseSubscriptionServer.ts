@@ -13,8 +13,14 @@ export const ssePingMs = 15_000
 export class SseSubscriptionServer implements SubscriptionServer {
   initApiServer(api: SubscriptionServerRouteApi) {
     const streamPath = '/' + streamUrl
-    api.addRoute(streamPath, 'get', async ({ req, origRes }) => {
-      this.openHttpServerStream(
+    // `initRequest` can set a different server per request (for example per tenant),
+    // the routes must use the same server that messages are published to
+    const current = (remult: Remult) =>
+      remult.subscriptionServer instanceof SseSubscriptionServer
+        ? remult.subscriptionServer
+        : this
+    api.addRoute(streamPath, 'get', async ({ remult, req, origRes }) => {
+      current(remult).openHttpServerStream(
         req,
         origRes as GenericResponse & ResponseRequiredForSSE,
       )
@@ -23,14 +29,14 @@ export class SseSubscriptionServer implements SubscriptionServer {
       streamPath + '/subscribe',
       'post',
       async ({ remult, res, getBody }) => {
-        this.subscribeToChannel(await getBody(), res, remult)
+        current(remult).subscribeToChannel(await getBody(), res, remult)
       },
     )
     api.addRoute(
       streamPath + '/unsubscribe',
       'post',
       async ({ remult, res, getBody }) => {
-        this.subscribeToChannel(await getBody(), res, remult, true)
+        current(remult).subscribeToChannel(await getBody(), res, remult, true)
       },
     )
   }

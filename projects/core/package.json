@@ -102,6 +102,7 @@
     "./graphql": "./graphql.js",
     "./internals": "./internals.js",
     "./remult-nuxt": "./remult-nuxt.js",
-    "./remult-solid-start": "./remult-solid-start.js"
+    "./remult-solid-start": "./remult-solid-start.js",
+    "./module/better-auth": "./module/better-auth/index.js"
   }
 }

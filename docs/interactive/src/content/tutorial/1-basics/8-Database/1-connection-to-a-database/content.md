@@ -8,7 +8,7 @@ llm: "Switch storage from JSON file to SQLite by setting dataProvider to SqlData
 
 # Database
 
-Up until now the todo app has been using a plain JSON file to store the list of tasks. In this lesson we'll demontstrate how easy it is to switch to one of the many databases that are supported by remult, in this case Sqlite.
+Up until now the todo app has been using a plain JSON file to store the list of tasks. In this lesson we'll demonstrate how easy it is to switch to one of the many databases that are supported by remult, in this case Sqlite.
 
 > ##### Learn more
 >

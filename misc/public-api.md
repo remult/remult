@@ -749,6 +749,9 @@ export interface EntityOptions<entityType = unknown> {
    * before it is used in API CRUD operations. This function can be used to enforce additional access control
    * rules or adjust the filter based on the current context or specific request.
    *
+   * It also runs for get, update and delete by id, where the filter has only the id, and for update and
+   * delete of all rows, where the filter is empty. Throwing when a field is missing from the filter blocks these requests.
+   *
    * @template entityType The type of the entity being filtered.
    * @param filter The initial EntityFilter for the entity type.
    * @param event Additional information and utilities for preprocessing the filter.
@@ -757,13 +760,10 @@ export interface EntityOptions<entityType = unknown> {
    * @example
    * ```typescript
    * @Entity<Task>("tasks", {
-   *   apiPreprocessFilter: async (filter, { getPreciseValues }) => {
-   *     // Ensure that users can only query tasks for specific customers
-   *     const preciseValues = await getPreciseValues();
-   *     if (!preciseValues.customerId) {
-   *       throw new ForbiddenError("You must specify a valid customerId filter");
-   *     }
-   *     return filter;
+   *   apiPreprocessFilter: (filter) => {
+   *     if (remult.isAllowed("admin")) return filter
+   *     // Narrow the filter, so requests by id are restricted too
+   *     return { $and: [filter, { owner: remult.user!.id }] }
    *   }
    * })
    * ```
@@ -3981,6 +3981,7 @@ export type RemultNextServer = RemultServerCore<NextApiRequest> &
 ## ./async-hooks.js
 
 ```ts
+export declare function allowDefaultRemult_FOR_TESTS_ONLY(allow?: boolean): void
 export declare function initAsyncHooks(): void
 ```
 
@@ -4677,6 +4678,7 @@ export interface RemultFresh extends RemultServerCore<FreshRequest> {
 ## ./remult-sveltekit.js
 
 ```ts
+type Handle = Parameters<typeof sequence>[number]
 export declare function remultApi(
   options: RemultServerOptions<RequestEvent>,
 ): RemultSveltekitServer
@@ -5480,4 +5482,33 @@ export type RemultSolidStartServer = RemultServerCore<RequestEvent> & {
 }
 //[ ] RemultServerCore from ./server/index.js is not exported
 type RequestHandler = (event: RequestEvent) => Promise<Response>
+```
+
+## ./module/better-auth/index.js
+
+```ts
+export declare function remultAdapter({
+  authEntities,
+  singular,
+  dataProvider,
+  debugLogs,
+}: RemultAdapterOptions): AdapterFactory<BetterAuthOptions>
+export interface RemultAdapterOptions {
+  /** Entities written by `auth:generate` (better-auth CLI). `{}` until they exist. */
+  authEntities: Record<string, ClassType<unknown>>
+  /** Singular table names (`user`, `session`, ...). @default false */
+  singular?: boolean
+  /**
+   * Data provider of your remult api. Without it the default one is used,
+   * which may not be ready yet when better-auth starts before your api.
+   */
+  dataProvider?:
+    | DataProvider
+    | Promise<DataProvider>
+    | (() => Promise<DataProvider | undefined>)
+  /** @default false */
+  debugLogs?: DBAdapterDebugLogOption
+}
+//[ ] ClassType from ../../classType.js is not exported
+//[ ] DataProvider from ../../src/data-interfaces.js is not exported
 ```

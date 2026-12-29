@@ -50,9 +50,12 @@ export class Validators {
   /**
    * Validator to check if a value matches a given regular expression.
    */
-  static regex = createValueValidatorWithArgs<string, RegExp>((val, regex) =>
-    regex.test(val),
-  )
+  static regex = createValueValidatorWithArgs<string, RegExp>((val, regex) => {
+    // a global or sticky regex carries lastIndex over from the previous
+    // test, which would make the same validator alternately pass and fail
+    regex.lastIndex = 0
+    return regex.test(val)
+  })
   /**
    * Validator to check if a value is a valid email address.
    */
@@ -106,7 +109,7 @@ export class Validators {
    * Validator to check if a value exists in a given enum.
    */
   static enum = createValueValidatorWithArgs(
-    (value, enumObj) => Object.values(enumObj as object).includes(value),
+    (value, enumObj) => getEnumValues(enumObj as object).includes(value),
     (enumObj) =>
       `Value must be one of ${getEnumValues(enumObj as object).join(', ')}`,
   )
@@ -208,7 +211,7 @@ export function createValidator<valueType>(
   ) => {
     if (
       typeof entityOrMessage === 'string' ||
-      entityOrMessage === 'function' ||
+      typeof entityOrMessage === 'function' ||
       (entityOrMessage === undefined && e === undefined)
     ) {
       return async (entity: any, e: any, message: any) =>
@@ -277,7 +280,8 @@ export function createValueValidatorWithArgs<valueType, argsType>(
     },
     (_, e, args) =>
       (typeof defaultMessage === 'function' && defaultMessage(args)) ||
-      (defaultMessage as string),
+      (defaultMessage as string) ||
+      Validators.defaultMessage,
     true,
   )
   // Object.assign would copy only the getter's current value (not the setter),

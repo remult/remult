@@ -295,10 +295,10 @@ export interface ServerEventChannelSubscribeDTO {
  *  export const notif = new SubscriptionChannel<{ from: UserInfo, msg: string }>("notif");
  *
  *  // Frontend, Paul can call a BackendMethod to send his message
- *  NotificationContoller.send("Hello everyone!")
+ *  NotificationController.send("Hello everyone!")
  *
  *  // Backend
- *  export class NotificationContoller {
+ *  export class NotificationController {
  *    @BackendMethod({ allowed: true })
  *    static async send(message: string) {
  *      notif.publish({ from: remult.user, msg: message });
@@ -312,7 +312,7 @@ export interface ServerEventChannelSubscribeDTO {
  *  });
  *  ```
  *
- *  #### A complexe chart that needs to be updated on multiple changes
+ *  #### A complex chart that needs to be updated on multiple changes
  *  ```ts
  *  // shared code between the frontend and the backend
  *  export const chart = new SubscriptionChannel<{ kind: "pie" | "bar" | "line", data: number[] }>("chart");
