@@ -1,0 +1,4 @@
+{
+  "extends": "../typed-include/tsconfig.json",
+  "include": ["./*.spec.ts", "../typed-include/typed-include.d.ts"]
+}
