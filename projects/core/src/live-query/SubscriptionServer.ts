@@ -23,11 +23,13 @@ export class LiveQueryPublisher implements LiveQueryChangesListener {
     private subscriptionServer: () => SubscriptionServer,
     private liveQueryStorage: () => LiveQueryStorage,
     public performWithContext: PerformWithContext,
+    private reportWrite?: (entityKey: string) => void,
   ) {}
 
   runPromise(p: Promise<any>) {}
   debugFileSaver = (x: any) => {}
   async itemChanged(entityKey: string, changes: itemChange[]) {
+    this.reportWrite?.(entityKey)
     await this.runPromise(
       this.liveQueryStorage().forEach(
         entityKey,
