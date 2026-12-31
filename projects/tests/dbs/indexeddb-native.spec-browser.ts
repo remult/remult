@@ -394,6 +394,10 @@ describe('IndexedDB rows are told apart by their stored id', () => {
     status = ''
     @Fields.integer()
     order = 0
+    @Fields.string()
+    kind = ''
+    @Fields.date()
+    at?: Date
   }
   @Entity<OtherName>('other_name', { id: { idOnOfflineDevice: true } })
   class OtherName {
@@ -403,6 +407,10 @@ describe('IndexedDB rows are told apart by their stored id', () => {
     status = ''
     @Fields.integer({ dbName: 'Order' })
     order = 0
+    @Fields.string({ dbName: 'Kind' })
+    kind = ''
+    @Fields.date({ dbName: 'At' })
+    at?: Date
   }
   @Entity<Line>('lines', { id: { orderId: true, line: true } })
   class Line {
@@ -468,6 +476,52 @@ describe('IndexedDB rows are told apart by their stored id', () => {
             ).toEqual(['b', 'c', 'a'])
             expect(db.lastFetch).toMatchObject({ type: 'keys' })
             expect(await repo.count({ status: 'open' })).toBe(3)
+          })
+
+          describe('findFirst by index, latest first', () => {
+            async function seedDates() {
+              const repo = remult.repo<OtherName>(entity)
+              const row = (
+                id: string,
+                status: string,
+                kind: string,
+                day: number,
+              ) => ({
+                idOnOfflineDevice: id,
+                status,
+                kind,
+                at: new Date(Date.UTC(2026, 0, day)),
+              })
+              await repo.insert([
+                row('a', 'open', 'out', 1),
+                row('b', 'open', 'in', 2),
+                row('c', 'open', 'in', 4),
+                row('d', 'open', 'out', 5),
+                row('e', 'open', 'in', 3),
+                row('f', 'done', 'in', 6),
+              ])
+              return repo
+            }
+
+            it('returns the latest row', async () => {
+              const repo = await seedDates()
+              const latest = await repo.findFirst(
+                { status: 'open' },
+                { orderBy: { at: 'desc' } },
+              )
+              expect(latest?.idOnOfflineDevice).toBe('d')
+              expect(db.lastFetch).toMatchObject({ type: 'keys', keys: ['open'] })
+            })
+
+            it('returns the latest row that also matches a non-indexed field', async () => {
+              const repo = await seedDates()
+              const latest = await repo.findFirst(
+                { status: 'open', kind: 'in' },
+                { orderBy: { at: 'desc' } },
+              )
+              expect(latest?.idOnOfflineDevice).toBe('c')
+              expect(db.lastFetch).toMatchObject({ type: 'keys', keys: ['open'] })
+            })
           })
 
           it('find by $in on id', async () => {

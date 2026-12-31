@@ -1,10 +1,27 @@
 All notable changes to this project will be documented in this file.
 
-## [3.5.4] - [unreleased]
+## [3.5.4] - [2026-12-31]
+
+### Added
+
+- `ArrayEntityDataProvider.rawFilterPrepared`: a raw filter for in memory, JSON and IndexedDB with an async prepare stage that runs once per query and returns the per row predicate, so a filter such as `field in (select ...)` works there too ([docs](https://remult.dev/docs/filter-per-database), [#1138](https://github.com/remult/remult/pull/1138) by @noam-honig).
 
 ### Fixed
 
-- `IndexedDbDataProvider`: finding, updating or deleting several rows by id or index only handled some of them when the id's `dbName` differed from its key, or with a compound id.
+- `IndexedDbDataProvider`: finding, updating or deleting several rows by id or index only handled some of them when the id's `dbName` differed from its key, or with a compound id. `findFirst` with an `orderBy` could return the wrong row, or none.
+- `Fields.dateOnly` keeps the local calendar date of a value that has a time. `new Date()` in the early morning east of UTC used to be stored as the previous day, and in the evening west of UTC as the next day. Midnight values, local or UTC, are stored as before ([#1137](https://github.com/remult/remult/pull/1137) by @baimocn).
+- `Validators.enum` on a numeric enum rejects the member names. For `enum Status { open, closed }`, `'open'` used to pass, now only `0` and `1` do ([#1136](https://github.com/remult/remult/pull/1136) by @baimocn).
+- In memory and JSON, `groupBy` with a `group` returns `[]` when no row matches, as SQL does. It used to return one row with `$count: 0` ([#1141](https://github.com/remult/remult/pull/1141) by @dmitriybabichev).
+- `ArrayEntityDataProvider.rawFilter` throws when the filter returns a promise. It used to match every row, use `rawFilterPrepared` instead ([#1138](https://github.com/remult/remult/pull/1138) by @noam-honig).
+- `Validators.regex`, and validators from `createValueValidatorWithArgs`, report `Invalid value` when they have no message. They used to fail with an empty error. A regex with the `g` or `y` flag no longer passes and fails in turns ([#1134](https://github.com/remult/remult/pull/1134) by @baimocn).
+- Validators accept a function as the message, for example `Validators.required((entity, e) => '...')`. It used to throw ([#1145](https://github.com/remult/remult/pull/1145) by @baimocn).
+- Thanks to @baimocn for their first contribution
+- `undoChanges` restores all lookup fields before it returns. The later ones were restored a tick later, and could overwrite a value set right after the undo ([#1133](https://github.com/remult/remult/pull/1133) by @noam-honig).
+- Mongo: `groupBy` returns the right rows for pages after the first (they were empty), `aggregate` returns a row with `$count: 0` when no row matches (it was `undefined`), and `min` and `max` go through the field's `valueConverter` ([#1140](https://github.com/remult/remult/pull/1140) by @dmitriybabichev).
+- A read that gets a 500 is retried through axios or Angular `HttpClient` too, as the default fetch client does ([#1097](https://github.com/remult/remult/pull/1097) by @AndrewSouthpaw).
+- `create-remult`: Next.js projects with a Knex database use `serverExternalPackages`, so Next.js 15 no longer warns about the config ([#1139](https://github.com/remult/remult/pull/1139) by @Ceylan-T).
+- Thanks to @Ceylan-T for their first contribution
+- Docs: removed a leftover page ([#1135](https://github.com/remult/remult/pull/1135) by @jycouet).
 
 ## [3.5.3] - [2026-12-23]
 
@@ -80,7 +97,6 @@ All notable changes to this project will be documented in this file.
 - `EntityError` retains its stack and works with `instanceof` in CommonJS builds ([#1065](https://github.com/remult/remult/pull/1065), [#1066](https://github.com/remult/remult/pull/1066) by @AndrewSouthpaw).
 - Relation change tracking is preserved when a query doesn't include the relation ([#1071](https://github.com/remult/remult/pull/1071) by @AndrewSouthpaw).
 - Writes are no longer retried after an HTTP 500 response ([#1063](https://github.com/remult/remult/pull/1063) by @AndrewSouthpaw).
-- A read that gets a 500 is retried through axios or Angular `HttpClient` too. Only the default fetch client retried it, because `retry` read `status` and the bridge sets `httpStatusCode`.
 - `Fields.uuid` now applies the supplied options, including a custom ID factory ([#1054](https://github.com/remult/remult/pull/1054) by @AndrewSouthpaw).
 
 ## [3.4.2] - [2026-10-31]
