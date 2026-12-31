@@ -163,13 +163,20 @@ export class IndexedDbDataProvider implements DroppableDataProvider {
   async runWithRows<T>(
     entity: EntityMetadata,
     where: Filter | undefined,
-    what: (dp: ArrayEntityDataProvider) => Promise<T>,
+    what: (
+      dp: ArrayEntityDataProvider,
+      where: Filter | undefined,
+    ) => Promise<T>,
   ): Promise<T> {
-    return this.enqueue(async () => {
-      await this.ensureStores([entity])
-      const rows = await this.loadRows(entity, where)
-      return what(new ArrayEntityDataProvider(entity, () => rows))
-    })
+    // The prepare stage runs before the queue, so it can query this provider.
+    const prepared = ArrayEntityDataProvider.prepareFilter(entity, where)
+    const run = (where: Filter | undefined) =>
+      this.enqueue(async () => {
+        await this.ensureStores([entity])
+        const rows = await this.loadRows(entity, where)
+        return what(new ArrayEntityDataProvider(entity, () => rows), where)
+      })
+    return prepared ? prepared.then(run) : run(where)
   }
 
   //@internal
@@ -462,16 +469,22 @@ class IndexedDbEntityDataProvider implements EntityDataProvider {
   ) {}
 
   find(options?: EntityDataProviderFindOptions): Promise<any[]> {
-    return this.provider.runWithRows(this.entity, options?.where, (dp) =>
-      dp.find(options),
+    return this.provider.runWithRows(
+      this.entity,
+      options?.where,
+      (dp, where) => dp.find(options && { ...options, where }),
     )
   }
   count(where: Filter): Promise<number> {
-    return this.provider.runWithRows(this.entity, where, (dp) => dp.count(where))
+    return this.provider.runWithRows(this.entity, where, (dp, where) =>
+      dp.count(where),
+    )
   }
   groupBy(options?: EntityDataProviderGroupByOptions): Promise<any[]> {
-    return this.provider.runWithRows(this.entity, options?.where, (dp) =>
-      dp.groupBy(options),
+    return this.provider.runWithRows(
+      this.entity,
+      options?.where,
+      (dp, where) => dp.groupBy(options && { ...options, where }),
     )
   }
 

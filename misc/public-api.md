@@ -100,6 +100,17 @@ export declare class ArrayEntityDataProvider implements EntityDataProvider {
   private entity
   private rows
   static rawFilter(filter: CustomArrayFilter): EntityFilter<any>
+  /**
+   * Like `rawFilter`, with a prepare stage that runs once per query and returns the per row predicate.
+   * @example
+   * ArrayEntityDataProvider.rawFilterPrepared(async ({ dbNames }) => {
+   *   const ids = new Set(
+   *     (await repo(Order).find({ where: { status: 'open' } })).map((o) => o.customerId),
+   *   )
+   *   return (row) => ids.has(row[dbNames.$dbNameOf('id')])
+   * })
+   */
+  static rawFilterPrepared(prepare: CustomArrayFilterPrepare): EntityFilter<any>
   constructor(entity: EntityMetadata, rows: () => any[])
   groupBy(options?: EntityDataProviderGroupByOptions): Promise<any[]>
   count(where?: Filter): Promise<number>
@@ -109,6 +120,7 @@ export declare class ArrayEntityDataProvider implements EntityDataProvider {
   insert(data: any[]): Promise<any[]>
 }
 //[ ] CustomArrayFilter from TBD is not exported
+//[ ] CustomArrayFilterPrepare from TBD is not exported
 export declare namespace BackendMethod {
   /**
    * Sends every backend method's arguments and return value through this serializer. Set it in a
