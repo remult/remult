@@ -957,6 +957,23 @@ describe('test live query full cycle', () => {
     u1()
     u2()
   })
+  it('calling an unsubscribe twice keeps the other subscriber of the same query', async () => {
+    var { repo, pm } = setup2()
+    await repo.insert({ id: 1, title: 'a' })
+    let arr1: eventTestEntity[] = []
+    let arr2: eventTestEntity[] = []
+    const u1 = repo.liveQuery().subscribe((y) => (arr1 = y.applyChanges(arr1)))
+    await pm.flush()
+    const u2 = repo.liveQuery().subscribe((y) => (arr2 = y.applyChanges(arr2)))
+    await pm.flush()
+    u1()
+    u1()
+    await pm.flush()
+    await repo.insert({ id: 2, title: 'b' })
+    await pm.flush()
+    expect(arr2.length).toBe(2)
+    u2()
+  })
   it('test subscription leak', async () => {
     var { repo, pm } = setup2()
     await repo.insert({ title: 'a1', id: 1 })

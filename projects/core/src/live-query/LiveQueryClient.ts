@@ -209,6 +209,8 @@ export class LiveQueryClient {
           }
           q.listeners.push(listener)
           onUnsubscribe = () => {
+            // a second call must not splice(-1, 1) another subscriber's listener
+            onUnsubscribe = () => {}
             q.listeners.splice(q.listeners.indexOf(listener), 1)
             listener.complete()
             if (q.listeners.length == 0) {
