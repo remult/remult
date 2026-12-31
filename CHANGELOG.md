@@ -1,5 +1,11 @@
 All notable changes to this project will be documented in this file.
 
+## [3.5.4] - [unreleased]
+
+### Fixed
+
+- `IndexedDbDataProvider`: finding, updating or deleting several rows by id or index only handled some of them when the id's `dbName` differed from its key, or with a compound id.
+
 ## [3.5.3] - [2026-12-23]
 
 ### Security

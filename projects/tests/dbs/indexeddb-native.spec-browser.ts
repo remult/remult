@@ -385,6 +385,176 @@ describe('IndexedDB indexes', () => {
   })
 })
 
+describe('IndexedDB rows are told apart by their stored id', () => {
+  @Entity<SameName>('same_name', { id: { idOnOfflineDevice: true } })
+  class SameName {
+    @Fields.string()
+    idOnOfflineDevice = ''
+    @Fields.string()
+    status = ''
+    @Fields.integer()
+    order = 0
+  }
+  @Entity<OtherName>('other_name', { id: { idOnOfflineDevice: true } })
+  class OtherName {
+    @Fields.string({ dbName: 'IdOnOfflineDevice' })
+    idOnOfflineDevice = ''
+    @Fields.string({ dbName: 'Status' })
+    status = ''
+    @Fields.integer({ dbName: 'Order' })
+    order = 0
+  }
+  @Entity<Line>('lines', { id: { orderId: true, line: true } })
+  class Line {
+    @Fields.integer()
+    orderId = 0
+    @Fields.integer()
+    line = 0
+    @Fields.string()
+    status = ''
+  }
+
+  let db: IndexedDbDataProvider
+  let remult: Remult
+
+  afterEach(async () => {
+    await db.dropDatabase()
+  })
+
+  for (const encrypt of [false, true]) {
+    describe(encrypt ? 'encrypted' : 'plain', () => {
+      beforeEach(() => {
+        db = new IndexedDbDataProvider(
+          `remult-idb-ids-${crypto.randomUUID()}`,
+          {
+            indexes: (x) =>
+              x
+                .ensureIndexes(SameName, ['status'])
+                .ensureIndexes(OtherName, ['status'])
+                .ensureIndexes(Line, ['status']),
+            encrypt,
+          },
+        )
+        remult = new Remult(db)
+      })
+
+      for (const [name, entity] of [
+        ['dbName same as key', SameName],
+        ['dbName differs from key', OtherName],
+      ] as const) {
+        describe(name, () => {
+          async function seed() {
+            const repo = remult.repo<OtherName>(entity)
+            await repo.insert([
+              { idOnOfflineDevice: 'a', status: 'open', order: 3 },
+              { idOnOfflineDevice: 'b', status: 'open', order: 1 },
+              { idOnOfflineDevice: 'c', status: 'open', order: 2 },
+            ])
+            return repo
+          }
+          function ids(rows: OtherName[]) {
+            return rows.map((r) => r.idOnOfflineDevice)
+          }
+
+          it('find by index', async () => {
+            const repo = await seed()
+            expect(
+              ids(
+                await repo.find({
+                  where: { status: 'open' },
+                  orderBy: { order: 'asc' },
+                }),
+              ),
+            ).toEqual(['b', 'c', 'a'])
+            expect(db.lastFetch).toMatchObject({ type: 'keys' })
+            expect(await repo.count({ status: 'open' })).toBe(3)
+          })
+
+          it('find by $in on id', async () => {
+            const repo = await seed()
+            expect(
+              ids(
+                await repo.find({
+                  where: { idOnOfflineDevice: { $in: ['a', 'b', 'c'] } },
+                }),
+              ),
+            ).toEqual(['a', 'b', 'c'])
+          })
+
+          it('find by overlapping or returns each row once', async () => {
+            const repo = await seed()
+            expect(
+              ids(
+                await repo.find({
+                  where: {
+                    $or: [
+                      { idOnOfflineDevice: 'b' },
+                      { idOnOfflineDevice: { $gte: 'a' } },
+                    ],
+                  },
+                }),
+              ).sort(),
+            ).toEqual(['a', 'b', 'c'])
+          })
+
+          it('deleteMany by $in on id', async () => {
+            const repo = await seed()
+            expect(
+              await repo.deleteMany({
+                where: { idOnOfflineDevice: { $in: ['a', 'b', 'c'] } },
+              }),
+            ).toBe(3)
+            expect(await repo.count()).toBe(0)
+          })
+
+          it('updateMany by index', async () => {
+            const repo = await seed()
+            expect(
+              await repo.updateMany({
+                where: { status: 'open' },
+                set: { status: 'done' },
+              }),
+            ).toBe(3)
+            expect((await repo.find()).map((r) => r.status)).toEqual([
+              'done',
+              'done',
+              'done',
+            ])
+          })
+
+          it('update and delete a single row, including an id change', async () => {
+            const repo = await seed()
+            await repo.update('a', { idOnOfflineDevice: 'z' })
+            await repo.delete('b')
+            expect(ids(await repo.find())).toEqual(['c', 'z'])
+          })
+        })
+      }
+
+      it('compound id: find by index keeps rows that share the first id field', async () => {
+        const repo = remult.repo(Line)
+        await repo.insert([
+          { orderId: 1, line: 1, status: 'open' },
+          { orderId: 1, line: 2, status: 'open' },
+          { orderId: 2, line: 1, status: 'open' },
+        ])
+        expect(
+          (await repo.find({ where: { status: 'open' } })).map((r) => [
+            r.orderId,
+            r.line,
+          ]),
+        ).toEqual([
+          [1, 1],
+          [1, 2],
+          [2, 1],
+        ])
+        expect(await repo.deleteMany({ where: { status: 'open' } })).toBe(3)
+        expect(await repo.count()).toBe(0)
+      })
+    })
+  }
+})
+
 describe('IndexedDB encryption', () => {
   @Entity('enc_tasks')
   class Task {

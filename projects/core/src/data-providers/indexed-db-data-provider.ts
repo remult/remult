@@ -189,17 +189,18 @@ export class IndexedDbDataProvider implements DroppableDataProvider {
       this.storeIndexes(storeName),
     )
     this.lastFetch = prefetch
+    const names = await dbNamesOf(entity, (x) => x)
     const rows =
       prefetch.type === 'all'
         ? await this.getAll(storeName)
         : await this.fetchOps(
             storeName,
             entity,
+            names,
             prefetch.type === 'or' ? prefetch.parts : [prefetch],
           )
     if (!this.encrypt) return rows
     const dek = await this.loadDek()
-    const names = await dbNamesOf(entity, (x) => x)
     return Promise.all(
       rows.map((row) => decryptJson(storeName, row, entity, names, dek)),
     )
@@ -392,10 +393,10 @@ export class IndexedDbDataProvider implements DroppableDataProvider {
   private fetchOps(
     storeName: string,
     entity: EntityMetadata,
+    names: EntityDbNamesBase,
     ops: IdbFetchOp[],
   ): Promise<any[]> {
     return this.withStore(storeName, 'readonly', async (store) => {
-      const idKey = entity.idMetadata.fields[0].key
       const seen = new Set<string>()
       const rows: any[] = []
       for (const op of ops) {
@@ -412,7 +413,7 @@ export class IndexedDbDataProvider implements DroppableDataProvider {
             : await idbReq(source.getAll(op.range))
         for (const row of chunk) {
           if (row == null) continue
-          const k = JSON.stringify(row[idKey])
+          const k = JSON.stringify(keyFromRow(entity, names, row))
           if (seen.has(k)) continue
           seen.add(k)
           rows.push(row)
