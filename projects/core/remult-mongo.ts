@@ -235,22 +235,29 @@ class MongoEntityDataProvider implements EntityDataProvider {
     } else {
       $group._id = null
     }
+    // `$group` returns no row when nothing matches, SQL returns one without a `group by`.
+    const noRows: any = { __count: 0 }
     for (const operator of GroupByOperators) {
       if (options?.[operator]) {
         for (const element of options[operator]) {
           const name = e.$dbNameOf(element) + '_' + operator
           mongoAggregate[operator](`$${e.$dbNameOf(element)}`, name)
+          noRows[name] =
+            operator === 'sum' || operator === 'distinctCount' ? 0 : null
           processResultRow.push((mongoRow, resultRow) => {
+            let val = mongoRow[name]
+            if (operator === 'min' || operator === 'max')
+              val = fromDb(element, val)
             resultRow[element.key] = {
               ...resultRow[element.key],
-              [operator]: mongoRow[name],
+              [operator]: val,
             }
           })
         }
       }
     }
 
-    if (options?.orderBy) {
+    if (options?.orderBy?.length) {
       warnIfNullSortIgnored()
       let sort: any = {}
       for (const x of options.orderBy) {
@@ -270,17 +277,20 @@ class MongoEntityDataProvider implements EntityDataProvider {
       pipeLine.push({ $sort: sort })
     }
 
-    if (options?.limit) {
+    const grouped = Boolean(options?.group?.length)
+    // As in SQL, a pure aggregate is a single row and is not paged.
+    if (options?.limit && grouped) {
+      // `$group` has no order of its own, so pages could overlap without a sort.
+      if (!options.orderBy?.length) pipeLine.push({ $sort: { _id: 1 } })
+      const page = Math.max(options.page || 1, 1)
+      if (page > 1) pipeLine.push({ $skip: (page - 1) * options.limit })
       pipeLine.push({ $limit: options.limit })
-
-      if (options.page) {
-        pipeLine.push({ $skip: (options.page - 1) * options.limit })
-      }
     }
 
     const r = await collection
       .aggregate(pipeLine, { session: this.session })
       .toArray()
+    if (!r.length && !grouped) r.push(noRows)
     const r2 = r.map((x) => {
       let resultRow: any = {}
       for (const f of processResultRow) {

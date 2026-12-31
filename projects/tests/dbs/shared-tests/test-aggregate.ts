@@ -142,6 +142,22 @@ export function aggregateTest(
       expect(result.price).toEqual({ sum: 0, avg: null, min: null, max: null })
     }
   })
+  it('returns no groups when no row matches', async () => {
+    const r = await repo()
+    const where = { country: 'none' }
+    expect(
+      await r.groupBy({ group: ['country'], sum: ['salary'], where }),
+    ).toEqual([])
+    expect(
+      await r.groupBy({
+        group: ['country', 'city'],
+        orderBy: { $count: 'desc' },
+        limit: 2,
+        page: 1,
+        where,
+      }),
+    ).toEqual([])
+  })
   async function repo() {
     const cat = await createEntity(Category)
     const c = await cat.insert([
@@ -647,6 +663,25 @@ export function aggregateTest(
         page: 1,
       })
       expect(results.length).toBe(2)
+    })
+    it('should return each group once when going through the pages', async () => {
+      const r = await repo()
+      const pages: string[][] = []
+      for (const page of [1, 2, 3, 4]) {
+        const groups = await r.groupBy({
+          group: ['country'],
+          orderBy: { country: 'desc' },
+          limit: 2,
+          page,
+        })
+        pages.push(groups.map((x) => x.country))
+      }
+      expect(pages).toEqual([
+        ['uk', 'spain'],
+        ['italy', 'germany'],
+        ['france'],
+        [],
+      ])
     })
 
     it('should support limit and page without an explicit orderBy', async () => {

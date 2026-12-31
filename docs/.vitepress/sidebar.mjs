@@ -316,6 +316,10 @@ export const sidebar = tutorials.reduce(
         items: [
           { text: 'Custom/SQL Filters', link: '/docs/custom-filter' },
           {
+            text: 'Filter per Database (SQL & In Memory)',
+            link: '/docs/filter-per-database',
+          },
+          {
             text: 'Direct Database Access',
             link: '/docs/running-sql-on-the-server',
           },
