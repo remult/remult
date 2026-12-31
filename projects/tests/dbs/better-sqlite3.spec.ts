@@ -1,5 +1,5 @@
 import { it, describe, expect, beforeEach } from 'vitest'
-import { Remult, SqlDatabase } from '../../core'
+import { Entity, Fields, Remult, SqlDatabase, describeClass } from '../../core'
 
 import { BetterSqlite3DataProvider } from '../../core/remult-better-sqlite3.js'
 
@@ -32,6 +32,23 @@ describe('better-sqlite3', () => {
   }
   allDbTests(props)
   SqlDbTests({ ...props })
+  it('unset not null json field reads back as undefined', async () => {
+    const e = class {
+      id = 0
+      value: any
+    }
+    describeClass(e, Entity('testJsonNotNullUnset'), {
+      id: Fields.integer(),
+      value: Fields.json({ allowNull: false }),
+    })
+    const r = await props.createEntity(e)
+    await r.insert({ id: 1 })
+    // The column is `json default 0 not null`, so the row holds a 0.
+    expect(
+      (await db.execute('select value from testJsonNotNullUnset')).rows,
+    ).toEqual([{ value: 0 }])
+    expect((await r.findId(1))!.value).toBeUndefined()
+  })
   it('start works', async () => {
     await db.execute('create table x (id int)')
     await db.execute('insert into x values (1)')

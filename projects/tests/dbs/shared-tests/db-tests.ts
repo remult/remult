@@ -1522,6 +1522,21 @@ export function commonDbTests(
     //expect(await r.count({ items: { $contains: "b" } })).toBe(1)
   })
 
+  it('json field keeps falsy values', async () => {
+    const e = class {
+      id = 0
+      value: any
+    }
+    describeClass(e, Entity('testJsonFalsyValues', { allowApiCrud: true }), {
+      id: Fields.integer(),
+      value: Fields.json({ allowNull: true }),
+    })
+    const r = await createEntity(e)
+    const values = [0, false, null]
+    await r.insert(values.map((value, id) => ({ id, value })))
+    const items = await r.find({ orderBy: { id: 'asc' } })
+    expect(items.map((x) => x.value)).toEqual(values)
+  })
   it.skipIf(options?.excludeJsonStorage)('test json structure 3', async () => {
     const e = class {
       a = 0

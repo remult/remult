@@ -215,8 +215,13 @@ export function fromDbColumn(
   value: any,
   storage: JsonColumnStorage,
 ) {
-  if (storage === 'text' && field.valueConverter.fieldTypeInDb === 'json')
+  if (storage === 'text' && field.valueConverter.fieldTypeInDb === 'json') {
+    // SQLite gives a json column numeric affinity, so a stored 0 comes back as
+    // the number 0. A not null json column also defaults to 0 there, so only a
+    // nullable column can tell a stored 0 from an unset value.
+    if (value === 0 && field.allowNull) return 0
     return ValueConverters.JsonString.fromDb!(value)
+  }
   return field.valueConverter.fromDb(value)
 }
 
