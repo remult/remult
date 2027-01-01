@@ -2844,8 +2844,23 @@ export class columnDefsImpl implements FieldMetadata {
     )
   }
   apiUpdateAllowed(item?: any): boolean {
+    if (!this.relationIdFieldsAllowApiUpdate(item)) return false
     if (this.options.allowApiUpdate === undefined) return true
     return this.remult.isAllowedForInstance(item, this.options.allowApiUpdate)
+  }
+  // Setting a to-one relation writes its id fields, so it needs their permission too.
+  private relationIdFieldsAllowApiUpdate(item?: any): boolean {
+    const relation = getRelationFieldInfo(this)
+    if (relation?.type !== 'toOne') return true
+    const { fields, compoundIdField } = relation.getFields()
+    // A relation with only findOptions has no id field.
+    const idFields = compoundIdField
+      ? [compoundIdField]
+      : Object.values(fields ?? {})
+    return idFields.every((key) => {
+      const idField = this.entityDefs.fields.find(key)
+      return idField.includedInApi(item) && idField.apiUpdateAllowed(item)
+    })
   }
 
   displayValue(item: any): string {
