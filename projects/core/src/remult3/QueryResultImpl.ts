@@ -52,13 +52,19 @@ export class QueryResultImpl<entityType> implements QueryResult<entityType> {
     return i
   }
 
+  // Paging by the last row's values would need a related value the row may not have loaded, and a filter that keeps nulls on the right side, so those sorts page by offset.
   async paginator(
     pNextPageFilter?: EntityFilter<entityType>,
+    page = 1,
   ): Promise<Paginator<entityType>> {
     this.options.orderBy = Sort.createUniqueEntityOrderBy(
       this.repo.metadata,
       this.options.orderBy,
     )
+    const byOffset = Sort.translateOrderByToSort(
+      this.repo.metadata,
+      this.options.orderBy,
+    ).Segments.some((s) => s.path || s.count || s.nulls)
 
     let options = {
       where: {
@@ -66,6 +72,7 @@ export class QueryResultImpl<entityType> implements QueryResult<entityType> {
       } as EntityFilter<entityType>,
       orderBy: this.options.orderBy,
       limit: this.options.pageSize,
+      page: byOffset ? page : undefined,
       load: this.options.load,
       include: this.options.include,
       args: this.options.args,
@@ -112,7 +119,9 @@ export class QueryResultImpl<entityType> implements QueryResult<entityType> {
       throw new Error('no more pages')
     }
     let hasNextPage = items.length == this.options.pageSize
-    if (hasNextPage) {
+    if (hasNextPage && byOffset)
+      nextPage = () => this.paginator(undefined, page + 1)
+    else if (hasNextPage) {
       let nextPageFilter = await this.repo._createAfterFilter(
         this.options.orderBy,
         items[items.length - 1],
