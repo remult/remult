@@ -1088,7 +1088,9 @@ export declare type EntityFilter<entityType> = {
         | ComparableTypes[keyof ComparableTypes]
         | undefined
         | null
-        ? ComparisonValueFilter<Partial<entityType>[Properties]>
+        ?
+            | ComparisonValueFilter<Partial<entityType>[Properties]>
+            | Extract<Partial<entityType>[Properties], null>
         : Partial<entityType>[Properties] extends string | undefined
           ?
               | Partial<entityType>[Properties]

@@ -46,6 +46,10 @@ class Release {
   version = new Version(0, 0)
   @Field(() => Label)
   label = new Label('')
+  @Fields.date({ allowNull: true })
+  retiredAt: Date | null = null
+  @Fields.number({ allowNull: true })
+  downloads: number | null = null
 }
 
 describe('ComparableTypes', () => {
@@ -78,5 +82,25 @@ describe('ComparableTypes', () => {
       orderBy: { id: 'asc' },
     })
     expect(newer.map((r) => r.id)).toEqual([2, 3])
+  })
+
+  it('filters a nullable comparable field on null', async () => {
+    const repo = remult.repo(Release)
+    await repo.insert([
+      { id: 1, retiredAt: new Date(2026, 0, 1), downloads: 5 },
+      { id: 2 },
+    ])
+
+    const active = await repo.find({ where: { retiredAt: null } })
+    const uncounted = await repo.find({ where: { downloads: null } })
+
+    expect(active.map((r) => r.id)).toEqual([2])
+    expect(uncounted.map((r) => r.id)).toEqual([2])
+  })
+
+  it('refuses null on a comparable field that is never null', () => {
+    // @ts-expect-error version is never null
+    const filter: EntityFilter<Release> = { version: null }
+    expect(filter).toBeDefined()
   })
 })
